@@ -38,7 +38,7 @@
 
     const subj = formatSubjectWithGwa(s.subjectName);
     const titlePart = s.docType || '';
-    const bodyLine = subj ? (titlePart ? `${titlePart}(${subj})` : `(${subj})`) : titlePart;
+    const bodyLine = subj ? (titlePart ? `${titlePart} (${subj})` : `(${subj})`) : titlePart;
 
     return [termLine, bodyLine].filter(Boolean).join('\n');
   };
@@ -253,13 +253,11 @@
     // 선택과목 개설 논의용 UI
     electiveSectionWrap: document.getElementById('electiveSectionWrap'),
     inputElectiveExcel: document.getElementById('inputElectiveExcel'),
-    btnLoadSampleElective: document.getElementById('btnLoadSampleElective'),
     electiveFileStatus: document.getElementById('electiveFileStatus'),
     subjectGroupFilterBox: document.getElementById('subjectGroupFilterBox'),
     electiveStatusFilterPills: document.getElementById('electiveStatusFilterPills'),
     subjectGroupCheckboxes: document.getElementById('subjectGroupCheckboxes'),
-    btnSelectAllGroups: document.getElementById('btnSelectAllGroups'),
-    btnClearAllGroups: document.getElementById('btnClearAllGroups'),
+    btnToggleAllGroups: document.getElementById('btnToggleAllGroups'),
     electiveRowsEditor: document.getElementById('electiveRowsEditor'),
 
     calendarButtons: document.querySelectorAll('.btn-calendar-icon'),
@@ -1602,17 +1600,6 @@
       e.target.value = '';
     });
 
-    el.btnLoadSampleElective.addEventListener('click', () => {
-      state.electiveFileName = '샘플_선택과목_수강신청_현황.xlsx';
-      state.electiveRows = JSON.parse(JSON.stringify(SAMPLE_ELECTIVE_ROWS));
-      state.selectedSubjectGroups = getUniqueSubjectGroups();
-      state.electiveFilters = { grade: '', semester: '', openStatus: '' };
-      saveState();
-      renderElectiveEditor();
-      renderPreview();
-      showToast('선택과목 샘플 표를 불러왔습니다.');
-    });
-
     el.electiveStatusFilterPills?.addEventListener('click', (e) => {
       const btn = e.target.closest('.status-filter-btn');
       if (!btn) return;
@@ -1648,18 +1635,18 @@
       renderPreview();
     });
 
-    el.btnSelectAllGroups.addEventListener('click', () => {
-      state.selectedSubjectGroups = getUniqueSubjectGroups();
-      if (state.electiveFilters) {
-        state.electiveFilters.openStatus = '';
+    el.btnToggleAllGroups?.addEventListener('click', () => {
+      const allGroups = getUniqueSubjectGroups();
+      const allSelected =
+        allGroups.length > 0 && state.selectedSubjectGroups.length === allGroups.length;
+      if (allSelected) {
+        state.selectedSubjectGroups = [];
+      } else {
+        state.selectedSubjectGroups = allGroups;
+        if (state.electiveFilters) {
+          state.electiveFilters.openStatus = '';
+        }
       }
-      saveState();
-      renderElectiveEditor();
-      renderPreview();
-    });
-
-    el.btnClearAllGroups.addEventListener('click', () => {
-      state.selectedSubjectGroups = [];
       saveState();
       renderElectiveEditor();
       renderPreview();

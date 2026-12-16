@@ -563,9 +563,9 @@ textarea {
 .subject-filter-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 4px 10px;
   margin-bottom: 6px;
 }
 

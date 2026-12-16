@@ -187,9 +187,6 @@
                   📂 엑셀 파일 업로드
                   <input type="file" id="inputElectiveExcel" accept=".xlsx,.xls,.csv" hidden />
                 </label>
-                <button type="button" id="btnLoadSampleElective" class="btn btn-sm btn-outline">
-                  샘플 표 채우기
-                </button>
               </div>
               <div id="electiveFileStatus" class="elective-file-status">
                 업로드된 파일이 없습니다.
@@ -200,12 +197,8 @@
             <div id="subjectGroupFilterBox" class="subject-filter-box hidden">
               <div class="subject-group-col">
                 <div class="subject-filter-header">
-                  <span class="filter-title">1) 추출된 교과군 선택 <span class="label-hint">(체크박스로 선택)</span></span>
-                  <div class="filter-quick-btns">
-                    <button type="button" id="btnSelectAllGroups" class="btn-link">전체 선택</button>
-                    <span>·</span>
-                    <button type="button" id="btnClearAllGroups" class="btn-link">전체 해제</button>
-                  </div>
+                  <span class="filter-title">1) 추출된 교과군 선택</span>
+                  <button type="button" id="btnToggleAllGroups" class="btn-link">전체 선택/해제</button>
                 </div>
                 <div id="subjectGroupCheckboxes" class="subject-checkbox-grid">
                   <!-- JS에서 동적 생성 -->
@@ -213,7 +206,6 @@
               </div>
               <div class="elective-subfilters-col">
                 <div id="electiveSubfilters" class="elective-subfilters">
-                  <div class="subfilter-pills-header">개설 상태 필터 <span class="label-hint">(클릭하여 필터링)</span></div>
                   <div id="electiveStatusFilterPills" class="status-filter-pills">
                     <!-- JS에서 동적 생성 -->
                   </div>
@@ -223,7 +215,7 @@
                   <p class="notice-groups">
                     - 예술·체육<br />
                     - 영어, 한문, 제2외국어<br />
-                    - 기술가정, 정보, 교양
+                    - 기술·가정, 정보, 교양
                   </p>
                 </div>
               </div>

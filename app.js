@@ -891,8 +891,20 @@
     const attendeeList = parseAttendees(state.attendees);
     el.attendeeCountBadge.textContent = `총 ${attendeeList.length}명`;
 
+    const renderTitleHtml = (text) =>
+      text
+        .split('\n')
+        .map((line) => {
+          const m = line.match(/^(.*?)(\([^)]+\))(\s*)$/);
+          if (m) {
+            return `${escapeHtml(m[1])}<span class="doc-title-subject">${escapeHtml(m[2])}</span>${escapeHtml(m[3])}`;
+          }
+          return escapeHtml(line);
+        })
+        .join('\n');
+
     const rawTitle = state.docTitle.trim() || '교과 협의록';
-    el.pvDocTitle.textContent = rawTitle;
+    el.pvDocTitle.innerHTML = renderTitleHtml(rawTitle);
 
     // 결재란 렌더링
     const activeRoles = state.approvalRoles.map((r) => r.trim()).filter(Boolean);
@@ -925,7 +937,7 @@
       if (lineHeightPx > 0 && el.pvDocTitle.offsetHeight > lineHeightPx * 2.5) {
         const match = titleLines[1].match(/^(.+?)\s*(\([^)]+\))$/);
         if (match) {
-          el.pvDocTitle.textContent = `${titleLines[0]}\n${match[1]}\n${match[2]}`;
+          el.pvDocTitle.innerHTML = renderTitleHtml(`${titleLines[0]}\n${match[1]}\n${match[2]}`);
         }
       }
     }

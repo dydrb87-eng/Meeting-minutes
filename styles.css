@@ -1417,6 +1417,11 @@ body.preview-mode .a4-page-label {
   padding-bottom: 5px;
 }
 
+.doc-title-subject {
+  font-size: 13.5pt;
+  font-weight: 700;
+}
+
 /* 결재란 */
 .approval-table {
   border-collapse: collapse;

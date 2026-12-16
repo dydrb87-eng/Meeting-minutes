@@ -1864,22 +1864,20 @@
       window.print();
     });
 
-    // 초기화 (사용자 설정값은 로컬에 유지)
+    // 초기화 (사용자 설정값 포함 모든 항목 기본값으로 복원)
     el.btnReset.addEventListener('click', () => {
-      if (!confirm('작성 중인 모든 내용을 초기화할까요?')) return;
-      const userSettings = loadUserSettings();
-      state = {
-        ...createDefaultState(),
-        ...userSettings,
-        autoFillConfig: {
-          ...DEFAULT_AUTOFILL_CONFIG,
-          ...(userSettings.autoFillConfig || {}),
-        },
-      };
+      if (!confirm('작성 중인 내용과 사용자 설정을 모두 기본값으로 초기화할까요?')) return;
+      try {
+        localStorage.removeItem(SETTINGS_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      autoFillSettingsOpen = false;
+      state = createDefaultState();
       saveState();
       syncInputsFromState();
       renderPreview();
-      showToast('입력 내용을 초기화했습니다.');
+      showToast('모든 입력 내용과 설정을 기본값으로 초기화했습니다.');
     });
 
     // JSON 저장

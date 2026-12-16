@@ -235,7 +235,6 @@
     schoolYear: document.getElementById('schoolYear'),
     semester: document.getElementById('semester'),
     docTitle: document.getElementById('docTitle'),
-    appProgramTitle: document.getElementById('appProgramTitle'),
     showApproval: document.getElementById('showApproval'),
     approvalRolesGroup: document.getElementById('approvalRolesGroup'),
     roleInputs: document.querySelectorAll('.role-input'),
@@ -542,7 +541,6 @@
     el.schoolYear.value = state.schoolYear || '';
     el.semester.value = state.semester || '1';
     el.docTitle.value = state.docTitle || '';
-    el.appProgramTitle.value = state.appProgramTitle || '상지대관령고등학교 교과협의록 작성 프로그램';
     el.showApproval.checked = Boolean(state.showApproval);
     el.approvalRolesGroup.style.display = state.showApproval ? 'grid' : 'none';
     el.roleInputs.forEach((input, idx) => {
@@ -1541,7 +1539,6 @@
 
     const textBindings = [
       ['docTitle', 'docTitle'],
-      ['appProgramTitle', 'appProgramTitle'],
       ['meetingDate', 'meetingDate'],
       ['location', 'location'],
       ['attendees', 'attendees'],

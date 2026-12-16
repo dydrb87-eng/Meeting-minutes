@@ -82,31 +82,16 @@ body {
   min-width: 0;
 }
 
-.app-title-input {
-  width: min(440px, 42vw);
-  font-family: inherit;
-  font-size: 16.5px;
-  font-weight: 700;
+.app-main-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
   line-height: 1.25;
-  color: var(--text-main);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 3px 6px;
-  margin-left: -6px;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.app-title-input:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-}
-
-.app-title-input:focus {
-  outline: none;
-  background: #ffffff;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #0f172a 0%, #1e40af 55%, #2563eb 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .subtitle {

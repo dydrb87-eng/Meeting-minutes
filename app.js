@@ -883,6 +883,14 @@
       })
       .join('') +
       zeroSectionHtml;
+
+    el.electiveRowsEditor.querySelectorAll('.elective-opinion-input').forEach(autoResizeTextarea);
+  }
+
+  function autoResizeTextarea(textarea) {
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.max(38, textarea.scrollHeight)}px`;
   }
 
   function renderPreview() {
@@ -1758,6 +1766,7 @@
           target.opinion = isClosePlanned ? cfg.closeToOpenText : cfg.consultOpenText;
           if (opinionInput) opinionInput.value = target.opinion;
         }
+        if (opinionInput) autoResizeTextarea(opinionInput);
         saveState();
         renderPreview();
         if (target.finalDecision === '폐강') {
@@ -1784,6 +1793,7 @@
       const target = state.electiveRows.find((r) => r.id === id);
       if (target) {
         target.opinion = e.target.value;
+        autoResizeTextarea(e.target);
         saveState();
         renderPreview();
       }

@@ -54,7 +54,7 @@
   const DEFAULT_AUTOFILL_CONFIG = {
     applyMode: 'consult_only',
     minCountThreshold: 3,
-    consultOpenText: '진로와 관련있거나 관심 있는 학생들이 선택하였으므로 개설하기로 협의함.',
+    consultOpenText: '진로와 관련 있거나 관심 있는 학생들이 선택하여 개설하기로 협의함.',
     closeToOpenText: '진로와 관련된 학생들이 신청하였으므로 개설하기로 협의함.',
     closeText: '선택한 인원이 개설 기준 인원 이하이므로 폐강하기로 협의함.',
   };

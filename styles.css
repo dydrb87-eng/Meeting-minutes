@@ -1440,15 +1440,15 @@ body.preview-mode .a4-page-label {
 }
 
 .approval-table th.role-cell {
-  width: 56px;
+  width: 66px;
   height: 22px;
   background: var(--doc-header-bg);
   font-weight: 700;
 }
 
 .approval-table td.sign-cell {
-  width: 56px;
-  height: 46px;
+  width: 66px;
+  height: 58px;
 }
 
 /* 공문서 공통 표 */

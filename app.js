@@ -625,7 +625,7 @@
 
   function renderElectiveEditor() {
     if (state.electiveFileName && state.electiveRows.length > 0) {
-      el.electiveFileStatus.textContent = `불러온 파일: ${state.electiveFileName} (총 ${state.electiveRows.length}개 과목)`;
+      el.electiveFileStatus.textContent = `${state.electiveFileName} (총 ${state.electiveRows.length}개 과목)`;
     } else {
       el.electiveFileStatus.textContent = '업로드된 파일이 없습니다.';
     }

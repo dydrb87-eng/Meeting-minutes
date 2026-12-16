@@ -224,7 +224,7 @@
   };
 
   let state = loadState();
-  let currentZoom = 0.9;
+  let currentZoom = 0.8;
 
   // DOM 요소 캐싱
   const el = {
@@ -274,6 +274,7 @@
     pvAgendaBody: document.getElementById('pvAgendaBody'),
     pvElectiveTablesWrap: document.getElementById('pvElectiveTablesWrap'),
     pvPaginatedContainer: document.getElementById('pvPaginatedContainer'),
+    a4Document: document.getElementById('a4Document'),
 
     // 컨트롤 버튼
     btnSample: document.getElementById('btnSample'),

@@ -1355,7 +1355,7 @@ body.preview-mode .preview-status {
 
 @media screen {
   .a4-source-hidden {
-    position: absolute;
+    position: fixed;
     left: -99999px;
     top: 0;
     visibility: hidden;

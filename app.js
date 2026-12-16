@@ -26,6 +26,7 @@
   const formatSubjectWithGwa = (raw) => {
     const trimmed = (raw || '').trim();
     if (!trimmed) return '';
+    if (trimmed.includes(',')) return trimmed;
     return trimmed.endsWith('과') ? trimmed : `${trimmed}과`;
   };
 
@@ -231,7 +232,6 @@
   // DOM 요소 캐싱
   const el = {
     docType: document.getElementById('docType'),
-    subjectName: document.getElementById('subjectName'),
     schoolYear: document.getElementById('schoolYear'),
     semester: document.getElementById('semester'),
     docTitle: document.getElementById('docTitle'),
@@ -539,7 +539,6 @@
 
   function syncInputsFromState() {
     el.docType.value = state.docType || 'custom';
-    el.subjectName.value = state.subjectName || '';
     el.schoolYear.value = state.schoolYear || '';
     el.semester.value = state.semester || '1';
     el.docTitle.value = state.docTitle || '';
@@ -1333,6 +1332,18 @@
     }
   }
 
+  function syncSubjectNameFromSelectedGroups() {
+    const groups = state.selectedSubjectGroups || [];
+    if (groups.length === 1) {
+      state.subjectName = groups[0];
+    } else if (groups.length > 1) {
+      state.subjectName = groups.join(',');
+    } else {
+      state.subjectName = '';
+    }
+    refreshAutoTitle();
+  }
+
   // ===== 업로드 엑셀 파싱 =====
   function normalizeHeader(cell) {
     return String(cell ?? '').replace(/\s+/g, '').trim();
@@ -1444,6 +1455,7 @@
       state.electiveRows = parsedRows;
       state.selectedSubjectGroups = [];
       state.electiveFilters = { grade: '', semester: '', openStatus: '' };
+      syncSubjectNameFromSelectedGroups();
       state.useElectiveTemplate = true;
       updateElectiveModeUI();
       saveState();
@@ -1491,7 +1503,7 @@
       renderPreview();
     });
 
-    ['subjectName', 'schoolYear', 'semester'].forEach((key) => {
+    ['schoolYear', 'semester'].forEach((key) => {
       const eventName = key === 'semester' ? 'change' : 'input';
       el[key].addEventListener(eventName, (e) => {
         state[key] = e.target.value;
@@ -1640,12 +1652,7 @@
         state.electiveFilters.openStatus = '';
       }
 
-      // 단일 교과군 선택 시 교과명 자동 보조 (비어있는 경우에만)
-      if (checkedValues.length === 1 && !state.subjectName.trim()) {
-        state.subjectName = checkedValues[0];
-        el.subjectName.value = state.subjectName;
-        refreshAutoTitle();
-      }
+      syncSubjectNameFromSelectedGroups();
       saveState();
       renderElectiveEditor();
       renderPreview();
@@ -1663,6 +1670,7 @@
           state.electiveFilters.openStatus = '';
         }
       }
+      syncSubjectNameFromSelectedGroups();
       saveState();
       renderElectiveEditor();
       renderPreview();

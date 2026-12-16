@@ -259,7 +259,7 @@ body {
 
 .doc-meta-row-1 {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(72px, 0.55fr) auto;
+  grid-template-columns: minmax(180px, 1fr) auto;
   gap: 10px;
   margin-bottom: 12px;
   align-items: start;

@@ -1,0 +1,7 @@
+# 학교 데이터 엑셀 파일 제외
+*.xlsx
+*.xls
+
+# OS / 편집기 임시 파일
+.DS_Store
+Thumbs.db

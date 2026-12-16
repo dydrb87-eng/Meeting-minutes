@@ -1,0 +1,2223 @@
+(() => {
+  const STORAGE_KEY = 'minutes_app_draft_v4';
+
+  const getTodayISO = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  // 작성일 기준 학년도/학기 자동 계산 (3~8월: 1학기, 9~12월: 2학기, 1~2월: 전년도 2학기)
+  const getSchoolTermDefaults = (isoDate) => {
+    const base = isoDate ? new Date(isoDate) : new Date();
+    const year = isNaN(base.getTime()) ? new Date().getFullYear() : base.getFullYear();
+    const month = isNaN(base.getTime()) ? new Date().getMonth() + 1 : base.getMonth() + 1;
+    if (month <= 2) {
+      return { schoolYear: String(year - 1), semester: '2' };
+    }
+    if (month <= 8) {
+      return { schoolYear: String(year), semester: '1' };
+    }
+    return { schoolYear: String(year), semester: '2' };
+  };
+
+  const formatSubjectWithGwa = (raw) => {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return '';
+    return trimmed.endsWith('과') ? trimmed : `${trimmed}과`;
+  };
+
+  const buildDocTitle = (s) => {
+    if (s.docType === 'custom') return s.docTitle || '';
+    const termParts = [];
+    if (s.schoolYear) termParts.push(`${s.schoolYear}학년도`);
+    if (s.semester) termParts.push(`${s.semester}학기`);
+    const termLine = termParts.join(' ');
+
+    const subj = formatSubjectWithGwa(s.subjectName);
+    const titlePart = s.docType || '';
+    const bodyLine = subj ? (titlePart ? `${titlePart}(${subj})` : `(${subj})`) : titlePart;
+
+    return [termLine, bodyLine].filter(Boolean).join('\n');
+  };
+
+  const extractOrgNameFromTitle = (title) => {
+    const trimmed = String(title || '').trim();
+    if (!trimmed) return '';
+    const tokens = trimmed.split(/\s+/);
+    const schoolToken = tokens.find((t) => t.endsWith('학교'));
+    return schoolToken || tokens[0] || '';
+  };
+
+  const DEFAULT_AUTOFILL_CONFIG = {
+    applyMode: 'consult_only',
+    minCountThreshold: 3,
+    consultOpenText: '진로와 관련있거나 관심 있는 학생들이 선택하였으므로 개설하기로 협의함.',
+    closeToOpenText: '진로와 관련된 학생들이 신청하였으므로 개설하기로 협의함.',
+    closeText: '선택한 인원이 개설 기준 인원 이하이므로 폐강하기로 협의함.',
+  };
+
+  let autoFillSettingsOpen = false;
+
+  const createDefaultState = () => {
+    const today = getTodayISO();
+    const term = getSchoolTermDefaults(today);
+    const initial = {
+      docType: '선택과목 개설 논의 협의록',
+      subjectName: '국어',
+      schoolYear: term.schoolYear,
+      semester: term.semester,
+      docTitle: '',
+      appProgramTitle: '상지대관령고등학교 교과협의록 작성 프로그램',
+      showApproval: true,
+      approvalRoles: ['담당', '부장', '교감', '교장'],
+      meetingDate: today,
+      location: '교무실',
+      attendees: '임현희, 송용규',
+      agendas: [
+        {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+          topic: '',
+          content: '',
+          decision: '',
+        },
+      ],
+      electiveFileName: '',
+      electiveRows: [],
+      selectedSubjectGroups: [],
+      useElectiveTemplate: true,
+      electiveFilters: { grade: '', semester: '', openStatus: '' },
+      autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
+    };
+    initial.docTitle = buildDocTitle(initial);
+    return initial;
+  };
+
+  const SAMPLE_ELECTIVE_ROWS = [
+    {
+      id: 'el-1',
+      seq: '1',
+      grade: '2',
+      semester: '1',
+      group: 'A',
+      subjectGroup: '국어',
+      subjectName: '화법과 작문',
+      applicantCount: '42',
+      openStatus: '개설 가능',
+      finalDecision: '개설',
+      opinion: '정상 개설 진행',
+    },
+    {
+      id: 'el-2',
+      seq: '2',
+      grade: '2',
+      semester: '1',
+      group: 'B',
+      subjectGroup: '국어',
+      subjectName: '고전 읽기',
+      applicantCount: '7',
+      openStatus: '폐강 대상',
+      finalDecision: '폐강',
+      opinion: '수강 인원 미달로 폐강, 타 과목 이동 안내',
+    },
+    {
+      id: 'el-3',
+      seq: '3',
+      grade: '2',
+      semester: '1',
+      group: 'A',
+      subjectGroup: '수학',
+      subjectName: '확률과 통계',
+      applicantCount: '58',
+      openStatus: '개설 가능',
+      finalDecision: '개설',
+      opinion: '2개 반 분반 운영',
+    },
+    {
+      id: 'el-4',
+      seq: '4',
+      grade: '2',
+      semester: '1',
+      group: 'C',
+      subjectGroup: '수학',
+      subjectName: '기하',
+      applicantCount: '11',
+      openStatus: '개설 검토',
+      finalDecision: '개설',
+      opinion: '이공계 진학 희망 학생 수요 반영하여 개설 유지',
+    },
+    {
+      id: 'el-5',
+      seq: '5',
+      grade: '2',
+      semester: '1',
+      group: 'B',
+      subjectGroup: '과학',
+      subjectName: '물리학Ⅱ',
+      applicantCount: '9',
+      openStatus: '폐강 대상',
+      finalDecision: '개설',
+      opinion: '소인수 심화과목으로 교원 수급 가능하여 개설 유지 요청',
+    },
+    {
+      id: 'el-6',
+      seq: '6',
+      grade: '2',
+      semester: '2',
+      group: 'A',
+      subjectGroup: '국어',
+      subjectName: '언어와 매체',
+      applicantCount: '38',
+      openStatus: '개설 가능',
+      finalDecision: '개설',
+      opinion: '정상 개설 진행',
+    },
+    {
+      id: 'el-7',
+      seq: '7',
+      grade: '3',
+      semester: '1',
+      group: 'A',
+      subjectGroup: '수학',
+      subjectName: '미적분',
+      applicantCount: '44',
+      openStatus: '개설 가능',
+      finalDecision: '개설',
+      opinion: '2개 반 운영',
+    },
+  ];
+
+  const createSampleState = () => {
+    const today = getTodayISO();
+    const term = getSchoolTermDefaults(today);
+    const sample = {
+      docType: '선택과목 개설 논의 협의록',
+      subjectName: '국어',
+      schoolYear: term.schoolYear,
+      semester: term.semester,
+      docTitle: '',
+      appProgramTitle: '상지대관령고등학교 교과협의록 작성 프로그램',
+      showApproval: true,
+      approvalRoles: ['담당', '부장', '교감', '교장'],
+      meetingDate: today,
+      location: '교무실',
+      attendees: '임현희, 송용규',
+      agendas: [
+        {
+          id: 'sample-1',
+          topic: '',
+          content: '',
+          decision: '',
+        },
+      ],
+      electiveFileName: '샘플_선택과목_수강신청_현황.xlsx',
+      electiveRows: JSON.parse(JSON.stringify(SAMPLE_ELECTIVE_ROWS)),
+      selectedSubjectGroups: ['국어', '수학', '과학'],
+      useElectiveTemplate: true,
+      electiveFilters: { grade: '', semester: '', openStatus: '' },
+      autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
+    };
+    sample.docTitle = buildDocTitle(sample);
+    return sample;
+  };
+
+  let state = loadState();
+  let currentZoom = 0.9;
+
+  // DOM 요소 캐싱
+  const el = {
+    docType: document.getElementById('docType'),
+    subjectName: document.getElementById('subjectName'),
+    schoolYear: document.getElementById('schoolYear'),
+    semester: document.getElementById('semester'),
+    docTitle: document.getElementById('docTitle'),
+    appProgramTitle: document.getElementById('appProgramTitle'),
+    showApproval: document.getElementById('showApproval'),
+    approvalRolesGroup: document.getElementById('approvalRolesGroup'),
+    roleInputs: document.querySelectorAll('.role-input'),
+    meetingDate: document.getElementById('meetingDate'),
+    location: document.getElementById('location'),
+    attendees: document.getElementById('attendees'),
+    attendeeCountBadge: document.getElementById('attendeeCountBadge'),
+    agendaSectionHeading: document.getElementById('agendaSectionHeading'),
+    btnModeStandard: document.getElementById('btnModeStandard'),
+    btnModeElective: document.getElementById('btnModeElective'),
+    standardAgendaWrap: document.getElementById('standardAgendaWrap'),
+    agendaList: document.getElementById('agendaList'),
+    btnAddAgenda: document.getElementById('btnAddAgenda'),
+
+    // 선택과목 개설 논의용 UI
+    electiveSectionWrap: document.getElementById('electiveSectionWrap'),
+    inputElectiveExcel: document.getElementById('inputElectiveExcel'),
+    btnLoadSampleElective: document.getElementById('btnLoadSampleElective'),
+    electiveFileStatus: document.getElementById('electiveFileStatus'),
+    subjectGroupFilterBox: document.getElementById('subjectGroupFilterBox'),
+    electiveStatusFilterPills: document.getElementById('electiveStatusFilterPills'),
+    subjectGroupCheckboxes: document.getElementById('subjectGroupCheckboxes'),
+    btnSelectAllGroups: document.getElementById('btnSelectAllGroups'),
+    btnClearAllGroups: document.getElementById('btnClearAllGroups'),
+    electiveRowsEditor: document.getElementById('electiveRowsEditor'),
+
+    calendarButtons: document.querySelectorAll('.btn-calendar-icon'),
+
+    // 미리보기 요소
+    pvDocTitle: document.getElementById('pvDocTitle'),
+    pvApprovalTable: document.getElementById('pvApprovalTable'),
+    pvDate: document.getElementById('pvDate'),
+    pvLocation: document.getElementById('pvLocation'),
+    pvAttendees: document.getElementById('pvAttendees'),
+    pvAgendaSummary: document.getElementById('pvAgendaSummary'),
+    pvAgendaSectionTitle: document.getElementById('pvAgendaSectionTitle'),
+    pvStandardAgendaTable: document.getElementById('pvStandardAgendaTable'),
+    pvAgendaBody: document.getElementById('pvAgendaBody'),
+    pvElectiveTablesWrap: document.getElementById('pvElectiveTablesWrap'),
+    pvPaginatedContainer: document.getElementById('pvPaginatedContainer'),
+
+    // 컨트롤 버튼
+    btnSample: document.getElementById('btnSample'),
+    btnReset: document.getElementById('btnReset'),
+    btnExportJson: document.getElementById('btnExportJson'),
+    inputImportJson: document.getElementById('inputImportJson'),
+    btnPreviewToggle: document.getElementById('btnPreviewToggle'),
+    btnExitPreview: document.getElementById('btnExitPreview'),
+    previewModeLabel: document.getElementById('previewModeLabel'),
+    btnDownloadExcel: document.getElementById('btnDownloadExcel'),
+    btnPrint: document.getElementById('btnPrint'),
+    a4SheetWrapper: document.getElementById('a4SheetWrapper'),
+    zoomButtons: document.querySelectorAll('.btn-zoom'),
+    toast: document.getElementById('toast'),
+  };
+
+  function isElectiveMode() {
+    return state.docType === '선택과목 개설 논의 협의록' || Boolean(state.useElectiveTemplate);
+  }
+
+  function loadState() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...createDefaultState(),
+          ...parsed,
+          autoFillConfig: {
+            ...DEFAULT_AUTOFILL_CONFIG,
+            ...(parsed.autoFillConfig || {}),
+          },
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return createDefaultState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function showToast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.add('show');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+      el.toast.classList.remove('show');
+    }, 2600);
+  }
+
+  function showCenterNotice(message, onClose) {
+    const modal = document.getElementById('centerNoticeModal');
+    const msgEl = document.getElementById('centerNoticeMessage');
+    const okBtn = document.getElementById('btnCenterNoticeOk');
+    if (!modal || !msgEl || !okBtn) {
+      alert(message);
+      if (typeof onClose === 'function') onClose();
+      return;
+    }
+
+    msgEl.textContent = message;
+    modal.classList.remove('hidden');
+    okBtn.focus();
+
+    const close = () => {
+      modal.classList.add('hidden');
+      okBtn.removeEventListener('click', close);
+      modal.removeEventListener('click', onBackdropClick);
+      document.removeEventListener('keydown', onKeyDown);
+      if (typeof onClose === 'function') onClose();
+    };
+
+    const onBackdropClick = (e) => {
+      if (e.target === modal) close();
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        e.preventDefault();
+        close();
+      }
+    };
+
+    okBtn.addEventListener('click', close);
+    modal.addEventListener('click', onBackdropClick);
+    document.addEventListener('keydown', onKeyDown);
+  }
+
+  function parseAttendees(raw) {
+    if (!raw || !raw.trim()) return [];
+    return raw
+      .split(/[,\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function formatKoreanDate(isoDate, withWeekday = true) {
+    if (!isoDate) return '-';
+    const parts = isoDate.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return isoDate;
+    const [y, m, d] = parts;
+    const dateObj = new Date(y, m - 1, d);
+    const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+    const wd = weekdays[dateObj.getDay()];
+    return withWeekday ? `${y}년 ${m}월 ${d}일 (${wd})` : `${y}년 ${m}월 ${d}일`;
+  }
+
+  const SUBJECT_GROUP_ORDER = ['국어', '수학', '영어', '사회', '과학', '예술', '체육', '생활', '교양'];
+
+  function getUniqueSubjectGroups() {
+    const seen = new Set();
+    state.electiveRows.forEach((row) => {
+      const g = (row.subjectGroup || '').trim();
+      if (g) seen.add(g);
+    });
+    return Array.from(seen).sort((a, b) => {
+      const ia = SUBJECT_GROUP_ORDER.indexOf(a);
+      const ib = SUBJECT_GROUP_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, 'ko');
+    });
+  }
+
+  function formatGradeSemesterLabel(grade, semester) {
+    const g = String(grade || '').trim();
+    const s = String(semester || '').trim();
+    const gLabel = g ? (g.endsWith('학년') ? g : `${g}학년`) : '';
+    const sLabel = s ? (s.endsWith('학기') ? s : `${s}학기`) : '';
+    const combined = [gLabel, sLabel].filter(Boolean).join(' ');
+    return combined || '학년/학기 미지정';
+  }
+
+  function getOpenStatusSortRank(openStatus) {
+    const s = String(openStatus || '').trim();
+    if (s.includes('협의')) return 0;
+    if (s.includes('폐강') && s.includes('예정')) return 1;
+    if (s.includes('폐강')) return 2;
+    if (s.includes('개설') && s.includes('예정')) return 3;
+    if (s.includes('개설')) return 4;
+    return 5;
+  }
+
+  function groupElectiveRowsByGradeSemester(rows) {
+    const map = new Map();
+    rows.forEach((row) => {
+      const g = String(row.grade || '').trim();
+      const s = String(row.semester || '').trim();
+      const key = `${g}__${s}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          grade: g,
+          semester: s,
+          label: formatGradeSemesterLabel(g, s),
+          rows: [],
+        });
+      }
+      map.get(key).rows.push(row);
+    });
+
+    map.forEach((group) => {
+      group.rows.sort((a, b) => {
+        const rankDiff = getOpenStatusSortRank(a.openStatus) - getOpenStatusSortRank(b.openStatus);
+        if (rankDiff !== 0) return rankDiff;
+        const hasStaffA = String(a.staffOpinion || '').trim() ? 0 : 1;
+        const hasStaffB = String(b.staffOpinion || '').trim() ? 0 : 1;
+        return hasStaffA - hasStaffB;
+      });
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+      const ga = parseInt(a.grade, 10);
+      const gb = parseInt(b.grade, 10);
+      if (!isNaN(ga) && !isNaN(gb) && ga !== gb) return ga - gb;
+      if (a.grade !== b.grade) return a.grade.localeCompare(b.grade, 'ko');
+      const sa = parseInt(a.semester, 10);
+      const sb = parseInt(b.semester, 10);
+      if (!isNaN(sa) && !isNaN(sb) && sa !== sb) return sa - sb;
+      return a.semester.localeCompare(b.semester, 'ko');
+    });
+  }
+
+  function getFilteredElectiveRows() {
+    if (!state.electiveRows.length) return [];
+    const selectedSet = new Set(state.selectedSubjectGroups);
+    const f = state.electiveFilters || {};
+    return state.electiveRows.filter((row) => {
+      if (!selectedSet.has((row.subjectGroup || '').trim())) return false;
+      if (f.grade && String(row.grade || '').trim() !== f.grade) return false;
+      if (f.semester && String(row.semester || '').trim() !== f.semester) return false;
+      if (f.openStatus && String(row.openStatus || '').trim() !== f.openStatus) return false;
+      return true;
+    });
+  }
+
+  function getAgendaSummaryText() {
+    if (isElectiveMode()) {
+      return '선택과목 개설 및 폐강 여부 협의';
+    }
+    const topics = state.agendas
+      .map((item, idx) => {
+        const t = (item.topic || '').trim();
+        return t ? `${idx + 1}. ${t}` : null;
+      })
+      .filter(Boolean);
+    return topics.length > 0 ? topics.join('\n') : '-';
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function updateElectiveModeUI() {
+    const elective = isElectiveMode();
+    el.standardAgendaWrap.classList.toggle('hidden', elective);
+    el.btnAddAgenda.classList.toggle('hidden', elective);
+    el.electiveSectionWrap.classList.toggle('hidden', !elective);
+    el.btnModeStandard.classList.toggle('hidden', state.docType === '선택과목 개설 논의 협의록');
+    el.btnModeStandard.classList.toggle('active', !elective);
+    el.btnModeStandard.setAttribute('aria-selected', String(!elective));
+    el.btnModeElective.classList.toggle('active', elective);
+    el.btnModeElective.setAttribute('aria-selected', String(elective));
+    el.agendaSectionHeading.textContent = elective
+      ? '2. 협의 안건 및 내용 (선택과목 개설)'
+      : '2. 협의 안건 및 내용';
+
+    el.pvStandardAgendaTable.classList.toggle('hidden', elective);
+    el.pvElectiveTablesWrap.classList.toggle('hidden', !elective);
+    el.pvAgendaSectionTitle.textContent = elective
+      ? '▣ 선택과목 개설 논의 현황 및 협의 결과'
+      : '▣ 협의 안건 및 내용';
+  }
+
+  function syncInputsFromState() {
+    el.docType.value = state.docType || 'custom';
+    el.subjectName.value = state.subjectName || '';
+    el.schoolYear.value = state.schoolYear || '';
+    el.semester.value = state.semester || '1';
+    el.docTitle.value = state.docTitle || '';
+    el.appProgramTitle.value = state.appProgramTitle || '상지대관령고등학교 교과협의록 작성 프로그램';
+    el.showApproval.checked = Boolean(state.showApproval);
+    el.approvalRolesGroup.style.display = state.showApproval ? 'grid' : 'none';
+    el.roleInputs.forEach((input, idx) => {
+      input.value = state.approvalRoles[idx] ?? '';
+    });
+
+    el.meetingDate.value = state.meetingDate || '';
+    el.location.value = state.location || '';
+    el.attendees.value = state.attendees || '';
+
+    updateElectiveModeUI();
+    renderAgendaEditor();
+    renderElectiveEditor();
+  }
+
+  function renderAgendaEditor() {
+    el.agendaList.innerHTML = '';
+    state.agendas.forEach((item, index) => {
+      const card = document.createElement('div');
+      card.className = 'agenda-item';
+      card.innerHTML = `
+        <div class="agenda-item-header">
+          <span class="agenda-item-num">안건 ${index + 1}</span>
+          <div class="agenda-item-actions">
+            <button type="button" class="btn-icon" data-action="up" data-idx="${index}" title="위로 이동">▲</button>
+            <button type="button" class="btn-icon" data-action="down" data-idx="${index}" title="아래로 이동">▼</button>
+            <button type="button" class="btn-icon delete" data-action="delete" data-idx="${index}" title="삭제">✕</button>
+          </div>
+        </div>
+        <div class="agenda-fields">
+          <input
+            type="text"
+            class="agenda-topic"
+            data-idx="${index}"
+            placeholder="안건 제목 (위 개요 표의 '안건'에도 자동 표시됩니다)"
+            value="${escapeHtml(item.topic)}"
+          />
+          <textarea
+            class="agenda-content"
+            data-idx="${index}"
+            rows="3"
+            placeholder="주요 협의 내용을 입력하세요"
+          >${escapeHtml(item.content)}</textarea>
+          <input
+            type="text"
+            class="agenda-decision"
+            data-idx="${index}"
+            placeholder="결정 사항 / 비고 (선택)"
+            value="${escapeHtml(item.decision)}"
+          />
+        </div>
+      `;
+      el.agendaList.appendChild(card);
+    });
+  }
+
+  function getPreviewElectiveRows() {
+    return getFilteredElectiveRows().filter((r) => {
+      const raw = String(r?.applicantCount ?? '').trim();
+      if (raw) {
+        const m = raw.match(/\d+/);
+        if (m && parseInt(m[0], 10) === 0) return false;
+      }
+      return r.finalDecision === '개설' || r.finalDecision === '폐강';
+    });
+  }
+
+  function getAutoFillConfig() {
+    const cfg = state.autoFillConfig || {};
+    const threshold = parseInt(cfg.minCountThreshold, 10);
+    return {
+      applyMode: cfg.applyMode === 'all_by_count' ? 'all_by_count' : 'consult_only',
+      minCountThreshold: !isNaN(threshold) && threshold >= 0 ? threshold : DEFAULT_AUTOFILL_CONFIG.minCountThreshold,
+      consultOpenText: cfg.consultOpenText ?? DEFAULT_AUTOFILL_CONFIG.consultOpenText,
+      closeToOpenText: cfg.closeToOpenText ?? DEFAULT_AUTOFILL_CONFIG.closeToOpenText,
+      closeText: cfg.closeText ?? DEFAULT_AUTOFILL_CONFIG.closeText,
+    };
+  }
+
+  function getAutoFillHintText(cfg) {
+    return cfg.applyMode === 'all_by_count'
+      ? `전체 과목 대상 (${cfg.minCountThreshold}명 이하 폐강 · 초과 개설)`
+      : `개설 상태가 '협의'인 과목만 자동 입력`;
+  }
+
+  function renderElectiveEditor() {
+    if (state.electiveFileName && state.electiveRows.length > 0) {
+      el.electiveFileStatus.textContent = `불러온 파일: ${state.electiveFileName} (총 ${state.electiveRows.length}개 과목)`;
+    } else {
+      el.electiveFileStatus.textContent = '업로드된 파일이 없습니다.';
+    }
+
+    const groups = getUniqueSubjectGroups();
+    if (groups.length === 0) {
+      el.subjectGroupFilterBox.classList.add('hidden');
+      el.subjectGroupCheckboxes.innerHTML = '';
+      el.electiveRowsEditor.innerHTML = '';
+      return;
+    }
+
+    el.subjectGroupFilterBox.classList.remove('hidden');
+
+    // 개설 상태 클릭형 필터 알약 버튼 생성
+    const filters = state.electiveFilters || { grade: '', semester: '', openStatus: '' };
+    const selectedSet = new Set(state.selectedSubjectGroups);
+    const groupScopedRows = state.electiveRows.filter((r) => selectedSet.has((r.subjectGroup || '').trim()));
+    const statusOrder = ['협의', '폐강 예정', '개설 예정', '개설 확정', '폐강 확정'];
+    const statusCounts = new Map();
+    groupScopedRows.forEach((r) => {
+      const st = String(r.openStatus || '').trim();
+      if (st) statusCounts.set(st, (statusCounts.get(st) || 0) + 1);
+    });
+    const uniqueStatuses = Array.from(statusCounts.keys()).sort((a, b) => {
+      const ia = statusOrder.findIndex((k) => a.includes(k));
+      const ib = statusOrder.findIndex((k) => b.includes(k));
+      const ra = ia === -1 ? 99 : ia;
+      const rb = ib === -1 ? 99 : ib;
+      return ra !== rb ? ra - rb : a.localeCompare(b, 'ko');
+    });
+    const getStatusBtnCls = (s) => {
+      if (s.includes('협의')) return 'status-consult';
+      if (s.includes('폐강') && s.includes('예정')) return 'status-close-planned';
+      if (s.includes('폐강')) return 'status-close';
+      if (s.includes('개설') && s.includes('예정')) return 'status-open-planned';
+      if (s.includes('개설')) return 'status-open';
+      return '';
+    };
+    if (el.electiveStatusFilterPills) {
+      el.electiveStatusFilterPills.innerHTML = [
+        `<button type="button" class="status-filter-btn status-all ${!filters.openStatus ? 'active' : ''}" data-status-val="">전체 (${groupScopedRows.length})</button>`,
+        ...uniqueStatuses.map((st) => {
+          const active = filters.openStatus === st;
+          const cls = getStatusBtnCls(st);
+          return `<button type="button" class="status-filter-btn ${cls} ${active ? 'active' : ''}" data-status-val="${escapeHtml(st)}">${escapeHtml(st)} (${statusCounts.get(st)})</button>`;
+        }),
+      ].join('');
+    }
+    el.subjectGroupCheckboxes.innerHTML = groups
+      .map((g) => {
+        const checked = selectedSet.has(g);
+        const count = state.electiveRows.filter((r) => (r.subjectGroup || '').trim() === g).length;
+        return `
+          <label class="subject-chip ${checked ? 'checked' : ''}">
+            <input type="checkbox" class="subject-group-checkbox" value="${escapeHtml(g)}" ${checked ? 'checked' : ''} />
+            <span>${escapeHtml(g)} (${count})</span>
+          </label>
+        `;
+      })
+      .join('');
+
+    const filtered = getFilteredElectiveRows();
+    if (state.selectedSubjectGroups.length === 0) {
+      el.electiveRowsEditor.innerHTML =
+        '<p class="help-text">위 <strong>추출된 교과군 선택</strong>에서 작성할 교과군을 체크해 주세요.</p>';
+      return;
+    }
+    if (filtered.length === 0) {
+      el.electiveRowsEditor.innerHTML =
+        '<p class="help-text">선택한 조건(학년~개설 상태)에 해당하는 과목이 없습니다.</p>';
+      return;
+    }
+
+    const isZeroApplicantRow = (row) => {
+      const raw = String(row?.applicantCount ?? '').trim();
+      if (!raw) return false;
+      const m = raw.match(/\d+/);
+      return m ? parseInt(m[0], 10) === 0 : false;
+    };
+
+    const nonZeroRows = filtered.filter((r) => !isZeroApplicantRow(r));
+    const zeroRows = filtered.filter((r) => isZeroApplicantRow(r));
+    const grouped = groupElectiveRowsByGradeSemester(nonZeroRows);
+    const cfg = getAutoFillConfig();
+    const settingsPanelHtml = autoFillSettingsOpen
+      ? `
+        <div class="autofill-settings-panel" id="autoFillSettingsPanel">
+          <div class="autofill-settings-head">
+            <strong>⚙️ 자동 채우기 설정</strong>
+            <div class="autofill-settings-head-btns">
+              <button type="button" id="btnResetAutoFillConfig" class="btn-link">기본값 복원</button>
+              <span>·</span>
+              <button type="button" id="btnCloseAutoFillSettings" class="btn-link">닫기</button>
+            </div>
+          </div>
+          <div class="autofill-settings-grid">
+            <div class="autofill-setting-item">
+              <label for="cfgApplyMode">적용 대상</label>
+              <select id="cfgApplyMode" class="autofill-config-input" data-config-key="applyMode">
+                <option value="consult_only" ${cfg.applyMode === 'consult_only' ? 'selected' : ''}>개설 상태 '협의' 과목만</option>
+                <option value="all_by_count" ${cfg.applyMode === 'all_by_count' ? 'selected' : ''}>전체 과목 (기준 인원 적용)</option>
+              </select>
+            </div>
+            <div class="autofill-setting-item">
+              <label for="cfgMinCountThreshold">폐강 기준 인원 (명 이하)</label>
+              <input type="number" id="cfgMinCountThreshold" class="autofill-config-input" data-config-key="minCountThreshold" min="0" value="${cfg.minCountThreshold}" />
+            </div>
+            <div class="autofill-setting-item autofill-setting-full">
+              <label for="cfgConsultOpenText">개설 문구 ('협의' / 기준 인원 초과)</label>
+              <input type="text" id="cfgConsultOpenText" class="autofill-config-input" data-config-key="consultOpenText" value="${escapeHtml(cfg.consultOpenText)}" />
+            </div>
+            <div class="autofill-setting-item autofill-setting-full">
+              <label for="cfgCloseToOpenText">'폐강 예정' → '개설' 선택 시 문구</label>
+              <input type="text" id="cfgCloseToOpenText" class="autofill-config-input" data-config-key="closeToOpenText" value="${escapeHtml(cfg.closeToOpenText)}" />
+            </div>
+          </div>
+        </div>
+      `
+      : '';
+    const autofillBarHtml = `
+      <div class="elective-autofill-bar">
+        <span class="autofill-hint" id="autoFillHintText">${escapeHtml(getAutoFillHintText(cfg))}</span>
+        <div class="autofill-actions">
+          <button type="button" id="btnAutoFillOpinion" class="btn btn-sm btn-outline">
+            ✨ 협의 내용 자동 채우기
+          </button>
+          <button type="button" id="btnAutoFillSettings" class="btn-icon-gear ${autoFillSettingsOpen ? 'active' : ''}" title="자동 채우기 설정" aria-label="자동 채우기 설정">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      ${settingsPanelHtml}
+    `;
+    const renderRowHtml = (row, idx, showTermPrefix = false) => {
+      const statusClass = row.openStatus.includes('협의')
+        ? 'status-consult'
+        : (row.openStatus.includes('폐강') && row.openStatus.includes('예정'))
+          ? 'status-close-planned'
+          : row.openStatus.includes('폐강')
+            ? 'status-close'
+            : (row.openStatus.includes('개설') && row.openStatus.includes('예정'))
+              ? 'status-open-planned'
+              : row.openStatus.includes('개설')
+                ? 'status-open'
+                : '';
+      const decisionVal =
+        row.finalDecision === '개설' || row.finalDecision === '폐강' ? row.finalDecision : '';
+      const termBadge = showTermPrefix
+        ? `<span style="font-size:10.5px; color:#64748b; font-weight:600; margin-right:4px;">[${escapeHtml(`${row.grade || ''} ${row.semester || ''}`.trim())}]</span>`
+        : '';
+      const decisionClass =
+        decisionVal === '개설' ? 'decision-open' : decisionVal === '폐강' ? 'decision-close' : '';
+      const isConsultStatus = String(row.openStatus || '').trim().includes('협의');
+      const isUnselected = decisionVal === '';
+      const opinionPlaceholder = isConsultStatus
+        ? '개설 또는 폐강을 선택 후 협의 내용을 입력해 주세요.'
+        : isUnselected
+          ? "'없음(미작성)'인 경우, 학교교육과정 규정의 기준 인원에 따라 개설 또는 폐강 처리 됩니다."
+          : '협의 내용 입력 (Enter로 줄바꿈)';
+      const emptyOptionHtml = isConsultStatus
+        ? (decisionVal === '' ? '<option value="" disabled selected>선택 필수</option>' : '')
+        : `<option value="" ${decisionVal === '' ? 'selected' : ''}>없음(미작성)</option>`;
+      return `
+        <tr data-row-id="${escapeHtml(row.id)}">
+          <td>${idx + 1}</td>
+          <td class="col-left">
+            ${termBadge}<strong>${escapeHtml(row.subjectName || '-')}</strong>
+          </td>
+          <td>${escapeHtml(row.applicantCount || '-')}</td>
+          <td><span class="meta-pill ${statusClass}">${escapeHtml(row.openStatus || '-')}</span></td>
+          <td>
+            <select class="elective-decision-select ${decisionClass}" data-row-id="${escapeHtml(row.id)}" aria-label="협의 의견 선택">
+              ${emptyOptionHtml}
+              <option value="개설" ${decisionVal === '개설' ? 'selected' : ''}>개설</option>
+              <option value="폐강" ${decisionVal === '폐강' ? 'selected' : ''}>폐강</option>
+            </select>
+          </td>
+          <td>
+            <textarea
+              class="elective-opinion-input ${isUnselected ? 'is-unselected' : ''}"
+              data-row-id="${escapeHtml(row.id)}"
+              rows="2"
+              placeholder="${escapeHtml(opinionPlaceholder)}"
+            >${escapeHtml(row.opinion)}</textarea>
+          </td>
+        </tr>
+      `;
+    };
+
+    const zeroSectionHtml = zeroRows.length > 0
+      ? `
+        <div class="editor-term-group" style="border-color: #fdba74; background: #fffaf5;">
+          <div class="editor-term-title" style="background: #ffedd5; color: #9a3412;">
+            <span>🚫 폐강 예정 과목 (0명) <span style="font-size:11px; font-weight:500;">(인쇄 미리보기 제외)</span></span>
+            <span class="editor-term-count">${zeroRows.length}개 과목</span>
+          </div>
+          <div class="editor-table-scroll">
+            <table class="editor-elective-table">
+              <thead>
+                <tr>
+                  <th>연번</th>
+                  <th>과목</th>
+                  <th>인원</th>
+                  <th>개설 상태</th>
+                  <th>협의 의견</th>
+                  <th>협의 내용</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${zeroRows.map((row, idx) => renderRowHtml(row, idx, true)).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+      : '';
+
+    el.electiveRowsEditor.innerHTML =
+      autofillBarHtml +
+      grouped
+        .map((termGroup) => {
+        const rowsHtml = termGroup.rows
+          .map((row, idx) => renderRowHtml(row, idx, false))
+          .join('');
+
+        return `
+          <div class="editor-term-group">
+            <div class="editor-term-title">
+              <span>📌 ${escapeHtml(termGroup.label)}</span>
+              <span class="editor-term-count">${termGroup.rows.length}개 과목</span>
+            </div>
+            <div class="editor-table-scroll">
+              <table class="editor-elective-table">
+                <thead>
+                  <tr>
+                    <th>연번</th>
+                    <th>과목</th>
+                    <th>인원</th>
+                    <th>개설 상태</th>
+                    <th>협의 의견</th>
+                    <th>협의 내용</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      })
+      .join('') +
+      zeroSectionHtml;
+  }
+
+  function renderPreview() {
+    const attendeeList = parseAttendees(state.attendees);
+    el.attendeeCountBadge.textContent = `총 ${attendeeList.length}명`;
+
+    el.pvDocTitle.textContent = state.docTitle.trim() || '교과 협의록';
+
+    // 결재란 렌더링
+    const activeRoles = state.approvalRoles.map((r) => r.trim()).filter(Boolean);
+    if (state.showApproval && activeRoles.length > 0) {
+      el.pvApprovalTable.style.display = 'table';
+      const headerCells = activeRoles
+        .map((role) => `<th class="role-cell">${escapeHtml(role)}</th>`)
+        .join('');
+      const signCells = activeRoles.map(() => `<td class="sign-cell"></td>`).join('');
+      el.pvApprovalTable.innerHTML = `
+        <tbody>
+          <tr>
+            <th rowspan="2" class="approval-label-col">결<br/>재</th>
+            ${headerCells}
+          </tr>
+          <tr>
+            ${signCells}
+          </tr>
+        </tbody>
+      `;
+    } else {
+      el.pvApprovalTable.style.display = 'none';
+      el.pvApprovalTable.innerHTML = '';
+    }
+
+    // 협의 개요 표
+    el.pvDate.textContent = formatKoreanDate(state.meetingDate, true);
+    el.pvLocation.textContent = state.location.trim() || '-';
+    el.pvAttendees.textContent = attendeeList.length > 0 ? attendeeList.join(', ') : '-';
+    el.pvAgendaSummary.textContent = getAgendaSummaryText();
+
+    // 3번 표 렌더링 (일반 vs 선택과목)
+    if (isElectiveMode()) {
+      const filtered = getPreviewElectiveRows();
+      const buildElectiveTableShell = (tbodyHtml) => `
+        <table class="doc-table elective-table">
+          <thead>
+            <tr>
+              <th>연번</th>
+              <th>과목</th>
+              <th>인원</th>
+              <th>협의 의견</th>
+              <th>협의 내용</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tbodyHtml}
+          </tbody>
+        </table>
+      `;
+
+      el.pvElectiveTablesWrap.style.removeProperty('--subject-col-width');
+
+      if (filtered.length === 0) {
+        el.pvElectiveTablesWrap.innerHTML = buildElectiveTableShell(`
+          <tr>
+            <td colspan="5" style="text-align:center; color:#64748b; padding: 18px;">
+              엑셀 파일을 업로드하고 작성할 교과군을 선택해 주세요.
+            </td>
+          </tr>
+        `);
+      } else {
+        const isZeroApplicantRow = (row) => {
+      const raw = String(row?.applicantCount ?? '').trim();
+      if (!raw) return false;
+      const m = raw.match(/\d+/);
+      return m ? parseInt(m[0], 10) === 0 : false;
+    };
+
+    const nonZeroRows = filtered.filter((r) => !isZeroApplicantRow(r));
+    const zeroRows = filtered.filter((r) => isZeroApplicantRow(r));
+    const grouped = groupElectiveRowsByGradeSemester(nonZeroRows);
+        el.pvElectiveTablesWrap.innerHTML = grouped
+          .map((termGroup) => {
+            const rowsHtml = termGroup.rows
+              .map((row, idx) => `
+                  <tr>
+                    <td>${idx + 1}</td>
+                    <td class="col-subject-name">${escapeHtml(row.subjectName || '-')}</td>
+                    <td>${escapeHtml(row.applicantCount || '-')}</td>
+                    <td>${escapeHtml(row.finalDecision || '')}</td>
+                    <td class="col-opinion">${escapeHtml(row.opinion || '-')}</td>
+                  </tr>
+                `)
+              .join('');
+
+            return `
+              <div class="pv-term-block">
+                <div class="doc-subtable-title">[${escapeHtml(termGroup.label)}]</div>
+                ${buildElectiveTableShell(rowsHtml)}
+              </div>
+            `;
+          })
+          .join('');
+
+        const subjectCells = el.pvElectiveTablesWrap.querySelectorAll(
+          '.elective-table th:nth-child(2), .elective-table td.col-subject-name'
+        );
+        let maxSubjectWidth = 0;
+        subjectCells.forEach((cell) => {
+          if (cell.offsetWidth > maxSubjectWidth) {
+            maxSubjectWidth = cell.offsetWidth;
+          }
+        });
+        if (maxSubjectWidth > 0) {
+          el.pvElectiveTablesWrap.style.setProperty('--subject-col-width', `${maxSubjectWidth}px`);
+        }
+      }
+    } else {
+      if (state.agendas.length === 0) {
+        el.pvAgendaBody.innerHTML = `
+          <tr>
+            <td colspan="4" style="text-align:center; color:#64748b; padding: 18px;">
+              등록된 협의 안건이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        el.pvAgendaBody.innerHTML = state.agendas
+          .map(
+            (item, idx) => `
+            <tr>
+              <td class="col-num">${idx + 1}</td>
+              <td class="col-topic">${escapeHtml(item.topic || '-')}</td>
+              <td class="col-content">${escapeHtml(item.content || '-')}</td>
+              <td class="col-decision">${escapeHtml(item.decision || '-')}</td>
+            </tr>
+          `
+          )
+          .join('');
+      }
+    }
+
+    renderPaginatedPreview();
+  }
+
+  function renderPaginatedPreview() {
+    const container = el.pvPaginatedContainer;
+    if (!container || !el.a4Document) return;
+
+    const pxPerMm = el.a4Document.offsetWidth / 210;
+    if (!pxPerMm || isNaN(pxPerMm)) return;
+
+    // A4 세로 297mm - 상하 여백(12mm * 2) = 273mm
+    const maxContentHeight = 273 * pxPerMm;
+    const pages = [];
+
+    const createSheet = () => {
+      const sheet = document.createElement('article');
+      sheet.className = 'a4-page a4-preview-sheet';
+      return sheet;
+    };
+
+    const subjectColWidth = el.pvElectiveTablesWrap.style.getPropertyValue('--subject-col-width');
+    if (subjectColWidth) {
+      container.style.setProperty('--subject-col-width', subjectColWidth);
+    } else {
+      container.style.removeProperty('--subject-col-width');
+    }
+
+    let currentSheet = createSheet();
+    let usedHeight = 0;
+
+    const headerRow = el.a4Document.querySelector('.doc-header-row');
+    const infoTable = el.a4Document.querySelector('.info-table');
+    const sectionTitle = el.pvAgendaSectionTitle;
+
+    [headerRow, infoTable, sectionTitle].forEach((node) => {
+      if (!node) return;
+      const cs = window.getComputedStyle(node);
+      const mt = parseFloat(cs.marginTop) || 0;
+      const mb = parseFloat(cs.marginBottom) || 0;
+      usedHeight += node.offsetHeight + mt + mb;
+      currentSheet.appendChild(node.cloneNode(true));
+    });
+
+    const startNewSheet = () => {
+      pages.push(currentSheet);
+      currentSheet = createSheet();
+      usedHeight = 0;
+    };
+
+    if (isElectiveMode()) {
+      const wrap = document.createElement('div');
+      wrap.className = 'pv-elective-tables-wrap';
+      currentSheet.appendChild(wrap);
+      let currentWrap = wrap;
+
+      const blocks = Array.from(el.pvElectiveTablesWrap.querySelectorAll('.pv-term-block'));
+      const fallbackTable = blocks.length === 0 ? el.pvElectiveTablesWrap.querySelector('table') : null;
+
+      if (fallbackTable) {
+        currentWrap.appendChild(fallbackTable.cloneNode(true));
+      } else {
+        blocks.forEach((block, bIdx) => {
+          const titleEl = block.querySelector('.doc-subtable-title');
+          const tableEl = block.querySelector('table');
+          if (!tableEl) return;
+
+          const titleH = titleEl ? titleEl.offsetHeight + 6 : 0;
+          const theadEl = tableEl.tHead;
+          const theadH = theadEl ? theadEl.offsetHeight : 0;
+          const rows = tableEl.tBodies[0] ? Array.from(tableEl.tBodies[0].rows) : [];
+          const firstRowH = rows[0] ? rows[0].offsetHeight : 0;
+          const blockGap = bIdx > 0 ? 10 : 0;
+
+          if (
+            usedHeight + blockGap + titleH + theadH + firstRowH > maxContentHeight &&
+            usedHeight > 0
+          ) {
+            startNewSheet();
+            currentWrap = document.createElement('div');
+            currentWrap.className = 'pv-elective-tables-wrap';
+            currentSheet.appendChild(currentWrap);
+          } else {
+            usedHeight += blockGap;
+          }
+
+          let termBlock = document.createElement('div');
+          termBlock.className = 'pv-term-block';
+          if (titleEl) {
+            termBlock.appendChild(titleEl.cloneNode(true));
+            usedHeight += titleH;
+          }
+
+          const buildContTable = () => {
+            const tbl = document.createElement('table');
+            tbl.className = tableEl.className;
+            if (theadEl) tbl.appendChild(theadEl.cloneNode(true));
+            const tb = document.createElement('tbody');
+            tbl.appendChild(tb);
+            return { tbl, tb };
+          };
+
+          let { tbl, tb } = buildContTable();
+          usedHeight += theadH;
+          termBlock.appendChild(tbl);
+          currentWrap.appendChild(termBlock);
+
+          rows.forEach((row) => {
+            const rH = row.offsetHeight;
+            if (usedHeight + rH > maxContentHeight && tb.rows.length > 0) {
+              startNewSheet();
+              currentWrap = document.createElement('div');
+              currentWrap.className = 'pv-elective-tables-wrap';
+              currentSheet.appendChild(currentWrap);
+
+              termBlock = document.createElement('div');
+              termBlock.className = 'pv-term-block';
+              ({ tbl, tb } = buildContTable());
+              usedHeight += theadH;
+              termBlock.appendChild(tbl);
+              currentWrap.appendChild(termBlock);
+            }
+            tb.appendChild(row.cloneNode(true));
+            usedHeight += rH;
+          });
+        });
+      }
+    } else {
+      const tableEl = el.pvStandardAgendaTable;
+      if (tableEl) {
+        const colgroupEl = tableEl.querySelector('colgroup');
+        const theadEl = tableEl.tHead;
+        const theadH = theadEl ? theadEl.offsetHeight : 0;
+        const rows = tableEl.tBodies[0] ? Array.from(tableEl.tBodies[0].rows) : [];
+
+        const buildAgendaContTable = () => {
+          const tbl = document.createElement('table');
+          tbl.className = tableEl.className;
+          if (colgroupEl) tbl.appendChild(colgroupEl.cloneNode(true));
+          if (theadEl) tbl.appendChild(theadEl.cloneNode(true));
+          const tb = document.createElement('tbody');
+          tbl.appendChild(tb);
+          return { tbl, tb };
+        };
+
+        let { tbl, tb } = buildAgendaContTable();
+        usedHeight += theadH;
+        currentSheet.appendChild(tbl);
+
+        rows.forEach((row) => {
+          const rH = row.offsetHeight;
+          if (usedHeight + rH > maxContentHeight && tb.rows.length > 0) {
+            startNewSheet();
+            ({ tbl, tb } = buildAgendaContTable());
+            usedHeight += theadH;
+            currentSheet.appendChild(tbl);
+          }
+          tb.appendChild(row.cloneNode(true));
+          usedHeight += rH;
+        });
+      }
+    }
+
+    pages.push(currentSheet);
+
+    container.innerHTML = '';
+    pages.forEach((sheet, idx) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'a4-page-block';
+      const label = document.createElement('div');
+      label.className = 'a4-page-label no-print';
+      label.textContent = `${idx + 1} / ${pages.length} 페이지`;
+      wrapper.appendChild(label);
+      wrapper.appendChild(sheet);
+      container.appendChild(wrapper);
+    });
+  }
+
+  function autoFillElectiveOpinions() {
+    const filtered = getFilteredElectiveRows();
+    if (filtered.length === 0) return;
+
+    const cfg = getAutoFillConfig();
+    let updatedCount = 0;
+
+    filtered.forEach((row) => {
+      const status = String(row.openStatus || '').trim();
+      if (cfg.applyMode === 'consult_only') {
+        if (status.includes('협의')) {
+          if (!row.finalDecision) {
+            row.finalDecision = '개설';
+          }
+          row.opinion = cfg.consultOpenText;
+          updatedCount++;
+        }
+      } else {
+        const count = parseInt(String(row.applicantCount || '').replace(/[^0-9]/g, ''), 10);
+        if (row.finalDecision === '개설') {
+          row.opinion = status.includes('폐강') ? cfg.closeToOpenText : cfg.consultOpenText;
+          updatedCount++;
+        } else if (row.finalDecision === '폐강') {
+          row.opinion = cfg.closeText;
+          updatedCount++;
+        } else if (!isNaN(count)) {
+          if (count <= cfg.minCountThreshold) {
+            row.finalDecision = '폐강';
+            row.opinion = cfg.closeText;
+          } else {
+            row.finalDecision = '개설';
+            row.opinion = cfg.consultOpenText;
+          }
+          updatedCount++;
+        }
+      }
+    });
+
+    if (updatedCount === 0) {
+      showToast(
+        cfg.applyMode === 'consult_only'
+          ? '개설 상태가 "협의"인 과목이 없습니다.'
+          : '자동 채우기할 대상 과목이 없습니다.'
+      );
+      return;
+    }
+
+    saveState();
+    renderElectiveEditor();
+    renderPreview();
+    showToast(`${updatedCount}개 과목의 협의 내용을 자동 채우기 했습니다.`);
+  }
+
+  function applyZoom(zoom) {
+    currentZoom = zoom;
+    el.a4SheetWrapper.style.transform = `scale(${zoom})`;
+    el.zoomButtons.forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.zoom) === zoom);
+    });
+  }
+
+  function togglePreviewMode(force) {
+    const isPreview =
+      typeof force === 'boolean' ? force : !document.body.classList.contains('preview-mode');
+    document.body.classList.toggle('preview-mode', isPreview);
+    el.btnExitPreview.classList.toggle('hidden', !isPreview);
+    el.previewModeLabel.textContent = isPreview
+      ? '인쇄 미리보기 모드 (A4 용지 기준)'
+      : '실시간 A4 공문서 미리보기';
+    el.btnPreviewToggle.innerHTML = isPreview
+      ? '<span class="icon">✏️</span> 편집 모드로'
+      : '<span class="icon">🔍</span> 인쇄 미리보기';
+    if (isPreview) {
+      applyZoom(1);
+    } else {
+      applyZoom(0.9);
+    }
+  }
+
+  function refreshAutoTitle() {
+    if (state.docType !== 'custom') {
+      state.docTitle = buildDocTitle(state);
+      el.docTitle.value = state.docTitle;
+    }
+  }
+
+  // ===== 업로드 엑셀 파싱 =====
+  function normalizeHeader(cell) {
+    return String(cell ?? '').replace(/\s+/g, '').trim();
+  }
+
+  function isTruthyMark(val) {
+    const s = String(val ?? '').trim().toUpperCase();
+    return ['O', 'Y', 'YES', 'TRUE', '1', 'V', '✓', '✔', '○', '◎', '●', '☑', '확정', '예', '개설', '폐강'].includes(s);
+  }
+
+  async function handleElectiveExcelUpload(file) {
+    if (!window.XLSX) {
+      showToast('엑셀 파싱 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+      return;
+    }
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = window.XLSX.read(buffer, { type: 'array' });
+      const isCsv = file.name.toLowerCase().endsWith('.csv');
+      const targetSheetName = isCsv
+        ? workbook.SheetNames[0]
+        : workbook.SheetNames.find((name) => name.trim() === '전체 통합') ||
+          workbook.SheetNames.find((name) => name.replace(/\s+/g, '') === '전체통합');
+
+      if (!targetSheetName) {
+        showToast("엑셀 파일에서 '전체 통합' 시트 탭을 찾을 수 없습니다.");
+        return;
+      }
+
+      const sheet = workbook.Sheets[targetSheetName];
+      const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+      // 헤더 행 찾기 ('교과군'과 '과목명'이 포함된 행)
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(rows.length, 20); i++) {
+        const normalized = rows[i].map(normalizeHeader);
+        if (normalized.includes('교과군') && normalized.includes('과목명')) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      if (headerIdx === -1) {
+        showToast("엑셀에서 '교과군'과 '과목명' 열을 찾을 수 없습니다.");
+        return;
+      }
+
+      const headers = rows[headerIdx].map(normalizeHeader);
+      const findCol = (...candidates) =>
+        headers.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+
+      const colMap = {
+        seq: findCol('연번', '순번', '번호'),
+        grade: findCol('학년'),
+        semester: findCol('학기'),
+        subjectGroup: findCol('교과군'),
+        subjectName: findCol('과목명'),
+        applicantCount: findCol('수강신청인원', '신청인원'),
+        openStatus: findCol('개설상태'),
+        closeConfirm: findCol('폐강확정'),
+        openConfirm: findCol('개설확정'),
+        opinion: findCol('업무담당자및교과협의회의견', '업무담당자의견', '교과협의회의견', '의견'),
+      };
+
+      const parsedRows = [];
+      for (let r = headerIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        const seqVal = colMap.seq >= 0
+          ? String(row[colMap.seq] ?? '').trim()
+          : String(row[0] ?? '').trim();
+        if (seqVal.includes('합계') || seqVal === '총계') continue;
+        const subjGroup = colMap.subjectGroup >= 0 ? String(row[colMap.subjectGroup] ?? '').trim() : '';
+        const subjName = colMap.subjectName >= 0 ? String(row[colMap.subjectName] ?? '').trim() : '';
+        if (!subjGroup && !subjName) continue;
+
+        let finalDecision = '';
+        const closeVal = colMap.closeConfirm >= 0 ? row[colMap.closeConfirm] : '';
+        const openVal = colMap.openConfirm >= 0 ? row[colMap.openConfirm] : '';
+        if (isTruthyMark(closeVal)) finalDecision = '폐강';
+        else if (isTruthyMark(openVal)) finalDecision = '개설';
+
+        parsedRows.push({
+          id: `row-${r}-${Date.now()}`,
+          grade: colMap.grade >= 0 ? String(row[colMap.grade] ?? '').trim() : '',
+          semester: colMap.semester >= 0 ? String(row[colMap.semester] ?? '').trim() : '',
+          subjectGroup: subjGroup || '기타',
+          subjectName: subjName,
+          applicantCount:
+            colMap.applicantCount >= 0 ? String(row[colMap.applicantCount] ?? '').trim() : '',
+          openStatus: colMap.openStatus >= 0 ? String(row[colMap.openStatus] ?? '').trim() : '',
+          finalDecision,
+          staffOpinion: colMap.opinion >= 0 ? String(row[colMap.opinion] ?? '').trim() : '',
+          opinion: colMap.opinion >= 0 ? String(row[colMap.opinion] ?? '').trim() : '',
+        });
+      }
+
+      if (parsedRows.length === 0) {
+        showToast('불러올 과목 데이터가 없습니다.');
+        return;
+      }
+
+      state.electiveFileName = file.name;
+      state.electiveRows = parsedRows;
+      state.selectedSubjectGroups = [];
+      state.electiveFilters = { grade: '', semester: '', openStatus: '' };
+      state.useElectiveTemplate = true;
+      updateElectiveModeUI();
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+      const groupCount = getUniqueSubjectGroups().length;
+      showToast(`${parsedRows.length}개 과목, ${groupCount}개 교과군을 추출했습니다. 교과군을 선택해 주세요.`);
+    } catch (err) {
+      console.error(err);
+      showToast('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+    }
+  }
+
+  // ===== 이벤트 바인딩 =====
+  function bindEvents() {
+    el.docType.addEventListener('change', (e) => {
+      state.docType = e.target.value;
+      if (state.docType === '선택과목 개설 논의 협의록') {
+        state.useElectiveTemplate = true;
+      }
+      updateElectiveModeUI();
+      refreshAutoTitle();
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+    });
+
+    el.btnModeStandard.addEventListener('click', () => {
+      state.useElectiveTemplate = false;
+      if (state.docType === '선택과목 개설 논의 협의록') {
+        state.docType = '교과 협의록';
+        el.docType.value = state.docType;
+        refreshAutoTitle();
+      }
+      updateElectiveModeUI();
+      saveState();
+      renderPreview();
+    });
+
+    el.btnModeElective.addEventListener('click', () => {
+      state.useElectiveTemplate = true;
+      updateElectiveModeUI();
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+    });
+
+    ['subjectName', 'schoolYear', 'semester'].forEach((key) => {
+      const eventName = key === 'semester' ? 'change' : 'input';
+      el[key].addEventListener(eventName, (e) => {
+        state[key] = e.target.value;
+        refreshAutoTitle();
+        saveState();
+        renderPreview();
+      });
+    });
+
+    el.meetingDate.addEventListener('click', () => {
+      if (typeof el.meetingDate.showPicker === 'function') {
+        try {
+          el.meetingDate.showPicker();
+        } catch {
+          // ignore
+        }
+      }
+    });
+
+    el.calendarButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.dateTarget;
+        const targetInput = document.getElementById(targetId);
+        if (!targetInput) return;
+        targetInput.focus();
+        if (typeof targetInput.showPicker === 'function') {
+          try {
+            targetInput.showPicker();
+          } catch {
+            // ignore
+          }
+        }
+      });
+    });
+
+    const textBindings = [
+      ['docTitle', 'docTitle'],
+      ['appProgramTitle', 'appProgramTitle'],
+      ['meetingDate', 'meetingDate'],
+      ['location', 'location'],
+      ['attendees', 'attendees'],
+    ];
+
+    textBindings.forEach(([domKey, stateKey]) => {
+      el[domKey].addEventListener('input', (e) => {
+        state[stateKey] = e.target.value;
+        saveState();
+        renderPreview();
+      });
+    });
+
+    el.showApproval.addEventListener('change', (e) => {
+      state.showApproval = e.target.checked;
+      el.approvalRolesGroup.style.display = state.showApproval ? 'grid' : 'none';
+      saveState();
+      renderPreview();
+    });
+
+    el.roleInputs.forEach((input) => {
+      input.addEventListener('input', (e) => {
+        const idx = Number(e.target.dataset.roleIdx);
+        state.approvalRoles[idx] = e.target.value;
+        saveState();
+        renderPreview();
+      });
+    });
+
+    // 일반 안건 추가
+    el.btnAddAgenda.addEventListener('click', () => {
+      state.agendas.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        topic: '',
+        content: '',
+        decision: '',
+      });
+      saveState();
+      renderAgendaEditor();
+      renderPreview();
+    });
+
+    // 일반 안건 입력 및 이동/삭제
+    el.agendaList.addEventListener('input', (e) => {
+      const idx = Number(e.target.dataset.idx);
+      if (isNaN(idx) || !state.agendas[idx]) return;
+      if (e.target.classList.contains('agenda-topic')) {
+        state.agendas[idx].topic = e.target.value;
+      } else if (e.target.classList.contains('agenda-content')) {
+        state.agendas[idx].content = e.target.value;
+      } else if (e.target.classList.contains('agenda-decision')) {
+        state.agendas[idx].decision = e.target.value;
+      }
+      saveState();
+      renderPreview();
+    });
+
+    el.agendaList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const action = btn.dataset.action;
+
+      if (action === 'up' && idx > 0) {
+        [state.agendas[idx - 1], state.agendas[idx]] = [state.agendas[idx], state.agendas[idx - 1]];
+      } else if (action === 'down' && idx < state.agendas.length - 1) {
+        [state.agendas[idx + 1], state.agendas[idx]] = [state.agendas[idx], state.agendas[idx + 1]];
+      } else if (action === 'delete') {
+        if (state.agendas.length <= 1) {
+          showToast('최소 1개의 안건 칸은 유지됩니다.');
+          return;
+        }
+        state.agendas.splice(idx, 1);
+      }
+      saveState();
+      renderAgendaEditor();
+      renderPreview();
+    });
+
+    // 선택과목 엑셀 업로드
+    el.inputElectiveExcel.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleElectiveExcelUpload(file);
+      e.target.value = '';
+    });
+
+    el.btnLoadSampleElective.addEventListener('click', () => {
+      state.electiveFileName = '샘플_선택과목_수강신청_현황.xlsx';
+      state.electiveRows = JSON.parse(JSON.stringify(SAMPLE_ELECTIVE_ROWS));
+      state.selectedSubjectGroups = getUniqueSubjectGroups();
+      state.electiveFilters = { grade: '', semester: '', openStatus: '' };
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+      showToast('선택과목 샘플 표를 불러왔습니다.');
+    });
+
+    el.electiveStatusFilterPills?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.status-filter-btn');
+      if (!btn) return;
+      if (!state.electiveFilters) {
+        state.electiveFilters = { grade: '', semester: '', openStatus: '' };
+      }
+      const nextVal = btn.dataset.statusVal || '';
+      state.electiveFilters.openStatus = (state.electiveFilters.openStatus === nextVal && nextVal !== '') ? '' : nextVal;
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+    });
+
+    // 교과군 체크박스 필터
+    el.subjectGroupCheckboxes.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('subject-group-checkbox')) return;
+      const checkedValues = Array.from(
+        el.subjectGroupCheckboxes.querySelectorAll('.subject-group-checkbox:checked')
+      ).map((cb) => cb.value);
+      state.selectedSubjectGroups = checkedValues;
+      if (state.electiveFilters) {
+        state.electiveFilters.openStatus = '';
+      }
+
+      // 단일 교과군 선택 시 교과명 자동 보조 (비어있는 경우에만)
+      if (checkedValues.length === 1 && !state.subjectName.trim()) {
+        state.subjectName = checkedValues[0];
+        el.subjectName.value = state.subjectName;
+        refreshAutoTitle();
+      }
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+    });
+
+    el.btnSelectAllGroups.addEventListener('click', () => {
+      state.selectedSubjectGroups = getUniqueSubjectGroups();
+      if (state.electiveFilters) {
+        state.electiveFilters.openStatus = '';
+      }
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+    });
+
+    el.btnClearAllGroups.addEventListener('click', () => {
+      state.selectedSubjectGroups = [];
+      saveState();
+      renderElectiveEditor();
+      renderPreview();
+    });
+
+    // 선택과목 개설 확정/의견 입력 & 자동 채우기 & 설정
+    el.electiveRowsEditor.addEventListener('click', (e) => {
+      if (e.target.closest('#btnAutoFillOpinion')) {
+        autoFillElectiveOpinions();
+        return;
+      }
+      if (e.target.closest('#btnAutoFillSettings')) {
+        autoFillSettingsOpen = !autoFillSettingsOpen;
+        renderElectiveEditor();
+        return;
+      }
+      if (e.target.closest('#btnCloseAutoFillSettings')) {
+        autoFillSettingsOpen = false;
+        renderElectiveEditor();
+        return;
+      }
+      if (e.target.closest('#btnResetAutoFillConfig')) {
+        state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
+        saveState();
+        renderElectiveEditor();
+        showToast('자동 채우기 설정을 기본값으로 복원했습니다.');
+      }
+    });
+
+    el.electiveRowsEditor.addEventListener('change', (e) => {
+      if (e.target.classList.contains('autofill-config-input')) {
+        const key = e.target.dataset.configKey;
+        if (!state.autoFillConfig) state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
+        state.autoFillConfig[key] =
+          key === 'minCountThreshold' ? Math.max(0, parseInt(e.target.value, 10) || 0) : e.target.value;
+        saveState();
+        const hintEl = document.getElementById('autoFillHintText');
+        if (hintEl) hintEl.textContent = getAutoFillHintText(getAutoFillConfig());
+        return;
+      }
+      if (!e.target.classList.contains('elective-decision-select')) return;
+      const id = e.target.dataset.rowId;
+      const target = state.electiveRows.find((r) => r.id === id);
+      if (target) {
+        const isConsultStatus = String(target.openStatus || '').trim().includes('협의');
+        if (isConsultStatus && e.target.value === '') {
+          e.target.value = target.finalDecision || '개설';
+          showToast("'협의' 상태 과목은 '없음(미작성)'으로 설정할 수 없습니다.");
+          return;
+        }
+        target.finalDecision = e.target.value;
+        e.target.classList.toggle('decision-open', target.finalDecision === '개설');
+        e.target.classList.toggle('decision-close', target.finalDecision === '폐강');
+        const rowEl = e.target.closest('tr');
+        const opinionInput = rowEl?.querySelector('.elective-opinion-input');
+        if (opinionInput) {
+          const isUnselected = target.finalDecision === '';
+          opinionInput.classList.toggle('is-unselected', isUnselected);
+          opinionInput.placeholder = isUnselected
+            ? "'없음(미작성)'인 경우, 학교교육과정 규정의 기준 인원에 따라 개설 또는 폐강 처리 됩니다."
+            : '협의 내용 입력 (Enter로 줄바꿈)';
+        }
+        if (target.finalDecision === '' || target.finalDecision === '폐강') {
+          target.opinion = '';
+          if (opinionInput) opinionInput.value = '';
+        } else if (target.finalDecision === '개설') {
+          const cfg = getAutoFillConfig();
+          const isClosePlanned = String(target.openStatus || '').trim().includes('폐강');
+          target.opinion = isClosePlanned ? cfg.closeToOpenText : cfg.consultOpenText;
+          if (opinionInput) opinionInput.value = target.opinion;
+        }
+        saveState();
+        renderPreview();
+        if (target.finalDecision === '폐강') {
+          showCenterNotice('협의 내용을 반드시 입력해 주세요.', () => {
+            if (opinionInput) opinionInput.focus();
+          });
+        }
+      }
+    });
+
+    el.electiveRowsEditor.addEventListener('input', (e) => {
+      if (e.target.classList.contains('autofill-config-input')) {
+        const key = e.target.dataset.configKey;
+        if (!state.autoFillConfig) state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
+        state.autoFillConfig[key] =
+          key === 'minCountThreshold' ? Math.max(0, parseInt(e.target.value, 10) || 0) : e.target.value;
+        saveState();
+        const hintEl = document.getElementById('autoFillHintText');
+        if (hintEl) hintEl.textContent = getAutoFillHintText(getAutoFillConfig());
+        return;
+      }
+      if (!e.target.classList.contains('elective-opinion-input')) return;
+      const id = e.target.dataset.rowId;
+      const target = state.electiveRows.find((r) => r.id === id);
+      if (target) {
+        target.opinion = e.target.value;
+        saveState();
+        renderPreview();
+      }
+    });
+
+    // 줌 버튼
+    el.zoomButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyZoom(Number(btn.dataset.zoom));
+      });
+    });
+
+    // 인쇄 미리보기 토글
+    el.btnPreviewToggle.addEventListener('click', () => togglePreviewMode());
+    el.btnExitPreview.addEventListener('click', () => togglePreviewMode(false));
+
+    // 인쇄
+    el.btnPrint.addEventListener('click', () => {
+      window.print();
+    });
+
+    // 예시 불러오기
+    el.btnSample.addEventListener('click', () => {
+      state = createSampleState();
+      saveState();
+      syncInputsFromState();
+      renderPreview();
+      showToast('예시 협의록 데이터를 불러왔습니다.');
+    });
+
+    // 초기화
+    el.btnReset.addEventListener('click', () => {
+      if (!confirm('작성 중인 모든 내용을 초기화할까요?')) return;
+      state = createDefaultState();
+      saveState();
+      syncInputsFromState();
+      renderPreview();
+      showToast('입력 내용을 초기화했습니다.');
+    });
+
+    // JSON 저장
+    el.btnExportJson.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const fileName = `${(state.docTitle || '협의록')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, '_')}.json`;
+      triggerDownload(blob, fileName);
+      showToast('JSON 파일로 저장했습니다.');
+    });
+
+    // JSON 불러오기
+    el.inputImportJson.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          state = { ...createDefaultState(), ...imported };
+          saveState();
+          syncInputsFromState();
+          renderPreview();
+          showToast('저장된 협의록을 불러왔습니다.');
+        } catch {
+          showToast('올바른 JSON 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      e.target.value = '';
+    });
+
+    // 엑셀 다운로드
+    el.btnDownloadExcel.addEventListener('click', exportToExcel);
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function estimateLineCount(text, charsPerLine) {
+    if (!text) return 1;
+    const lines = String(text).split('\n');
+    return lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
+  }
+
+  // ===== ExcelJS 기반 A4 공문서 .xlsx 생성 =====
+  async function exportToExcel() {
+    const safeTitle = (state.docTitle || '교과_협의록')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[\\/:*?"<>|]/g, '_');
+
+    if (!window.ExcelJS) {
+      exportFallbackHtmlExcel(`${safeTitle}.xls`);
+      showToast('오프라인 호환 엑셀(.xls) 파일로 다운로드했습니다.');
+      return;
+    }
+
+    try {
+      const wb = new window.ExcelJS.Workbook();
+      const derivedOrgName = extractOrgNameFromTitle(state.appProgramTitle);
+      wb.creator = derivedOrgName || '협의록 작성기';
+      wb.created = new Date();
+
+      const ws = wb.addWorksheet('협의록', {
+        pageSetup: {
+          paperSize: 9, // A4
+          orientation: 'portrait',
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 0,
+          margins: {
+            left: 0.4,
+            right: 0.4,
+            top: 0.5,
+            bottom: 0.5,
+            header: 0.2,
+            footer: 0.2,
+          },
+        },
+      });
+
+      const elective = isElectiveMode();
+      // 24열 미세 격자(A~X) 사용: 셀을 작게 나누어 제목·결재란·각 표를 비율에 맞게 병합
+      const totalCols = 24;
+      ws.columns = Array.from({ length: totalCols }, () => ({ width: 4 }));
+
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FF1E293B' } },
+        left: { style: 'thin', color: { argb: 'FF1E293B' } },
+        bottom: { style: 'thin', color: { argb: 'FF1E293B' } },
+        right: { style: 'thin', color: { argb: 'FF1E293B' } },
+      };
+
+      const titleBottomBorder = {
+        bottom: { style: 'medium', color: { argb: 'FF000000' } },
+      };
+
+      const headerFill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE8EEF7' },
+      };
+
+      const baseFont = { name: '맑은 고딕', size: 10, color: { argb: 'FF000000' } };
+      const boldFont = { ...baseFont, bold: true };
+
+      const applyRangeStyle = (r1, c1, r2, c2, style) => {
+        for (let r = r1; r <= r2; r++) {
+          const row = ws.getRow(r);
+          for (let c = c1; c <= c2; c++) {
+            const cell = row.getCell(c);
+            if (style.font) cell.font = style.font;
+            if (style.fill) cell.fill = style.fill;
+            if (style.border) cell.border = style.border;
+            if (style.alignment) cell.alignment = style.alignment;
+          }
+        }
+      };
+
+      // 1행: 상단 여백
+      ws.getRow(1).height = 8;
+
+      // 2~3행: 제목 + 결재란
+      const activeRoles = state.showApproval
+        ? state.approvalRoles.map((r) => r.trim()).filter(Boolean)
+        : [];
+      const titleText = (state.docTitle || '교과 협의록').trim();
+
+      if (activeRoles.length > 0) {
+        const approvalRoles = activeRoles.slice(0, 4);
+        const roleWidthCols = 2; // 직위당 2열(폭 8)
+        const approvalStartCol = totalCols - approvalRoles.length * roleWidthCols; // '결재' 세로 열 포함
+        const titleEndCol = approvalStartCol - 2; // 제목과 결재란 사이 1열 여백
+
+        ws.mergeCells(2, 1, 3, titleEndCol);
+        const titleCell = ws.getCell(2, 1);
+        titleCell.value = titleText;
+        titleCell.font = { name: '맑은 고딕', size: 15, bold: true };
+        titleCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+        applyRangeStyle(3, 1, 3, titleEndCol, { border: titleBottomBorder });
+
+        // '결재' 세로 라벨 칸
+        ws.mergeCells(2, approvalStartCol, 3, approvalStartCol);
+        const labelCell = ws.getCell(2, approvalStartCol);
+        labelCell.value = '결\n재';
+        applyRangeStyle(2, approvalStartCol, 3, approvalStartCol, {
+          font: { name: '맑은 고딕', size: 9, bold: true },
+          fill: headerFill,
+          border: thinBorder,
+          alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+        });
+
+        approvalRoles.forEach((role, idx) => {
+          const c1 = approvalStartCol + 1 + idx * roleWidthCols;
+          const c2 = c1 + roleWidthCols - 1;
+          ws.mergeCells(2, c1, 2, c2);
+          ws.mergeCells(3, c1, 3, c2);
+
+          ws.getCell(2, c1).value = role;
+          applyRangeStyle(2, c1, 2, c2, {
+            font: { name: '맑은 고딕', size: 9, bold: true },
+            fill: headerFill,
+            border: thinBorder,
+            alignment: { horizontal: 'center', vertical: 'middle' },
+          });
+
+          ws.getCell(3, c1).value = '';
+          applyRangeStyle(3, c1, 3, c2, { border: thinBorder });
+        });
+      } else {
+        ws.mergeCells(2, 1, 3, totalCols);
+        const titleCell = ws.getCell(2, 1);
+        titleCell.value = titleText;
+        titleCell.font = { name: '맑은 고딕', size: 15, bold: true };
+        titleCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+        applyRangeStyle(3, 1, 3, totalCols, { border: titleBottomBorder });
+      }
+      const titleLines = estimateLineCount(titleText, 24);
+      ws.getRow(2).height = 24;
+      ws.getRow(3).height = Math.max(44, titleLines * 22 - 18);
+      ws.getRow(4).height = 10;
+
+      // 5행~ 협의 개요 표
+      let curRow = 5;
+      const attendeeList = parseAttendees(state.attendees);
+
+      const labelEndCol = 3;
+      const val1Start = 4;
+      const val1End = 12;
+      const label2Start = 13;
+      const label2End = 15;
+      const val2Start = 16;
+      const val2End = totalCols;
+
+      const infoPairs = [
+        ['협의 일자', formatKoreanDate(state.meetingDate, true), '장소', state.location || '-'],
+      ];
+
+      infoPairs.forEach(([l1, v1, l2, v2]) => {
+        ws.mergeCells(curRow, 1, curRow, labelEndCol);
+        ws.mergeCells(curRow, val1Start, curRow, val1End);
+        if (label2Start !== label2End) ws.mergeCells(curRow, label2Start, curRow, label2End);
+        ws.mergeCells(curRow, val2Start, curRow, val2End);
+
+        ws.getCell(curRow, 1).value = l1;
+        ws.getCell(curRow, val1Start).value = v1;
+        ws.getCell(curRow, label2Start).value = l2;
+        ws.getCell(curRow, val2Start).value = v2;
+
+        applyRangeStyle(curRow, 1, curRow, labelEndCol, {
+          font: boldFont,
+          fill: headerFill,
+          border: thinBorder,
+          alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+        });
+        applyRangeStyle(curRow, val1Start, curRow, val1End, {
+          font: baseFont,
+          border: thinBorder,
+          alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
+        });
+        applyRangeStyle(curRow, label2Start, curRow, label2End, {
+          font: boldFont,
+          fill: headerFill,
+          border: thinBorder,
+          alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+        });
+        applyRangeStyle(curRow, val2Start, curRow, val2End, {
+          font: baseFont,
+          border: thinBorder,
+          alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
+        });
+
+        ws.getRow(curRow).height = 24;
+        curRow++;
+      });
+
+      const writeFullRow = (label, value) => {
+        ws.mergeCells(curRow, 1, curRow, labelEndCol);
+        ws.mergeCells(curRow, val1Start, curRow, totalCols);
+        ws.getCell(curRow, 1).value = label;
+        ws.getCell(curRow, val1Start).value = value;
+        applyRangeStyle(curRow, 1, curRow, labelEndCol, {
+          font: boldFont,
+          fill: headerFill,
+          border: thinBorder,
+          alignment: { horizontal: 'center', vertical: 'middle' },
+        });
+        applyRangeStyle(curRow, val1Start, curRow, totalCols, {
+          font: baseFont,
+          border: thinBorder,
+          alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
+        });
+        ws.getRow(curRow).height = Math.max(24, estimateLineCount(value, 50) * 16 + 4);
+        curRow++;
+      };
+
+      writeFullRow('참석자', attendeeList.length > 0 ? attendeeList.join(', ') : '-');
+      writeFullRow('안건', getAgendaSummaryText());
+
+      ws.getRow(curRow).height = 10;
+      curRow++;
+
+      // 3번 섹션
+      ws.mergeCells(curRow, 1, curRow, totalCols);
+      ws.getCell(curRow, 1).value = elective
+        ? '▣ 선택과목 개설 논의 현황 및 협의 결과'
+        : '▣ 협의 안건 및 내용';
+      ws.getCell(curRow, 1).font = { name: '맑은 고딕', size: 11, bold: true };
+      ws.getRow(curRow).height = 22;
+      curRow++;
+
+      if (elective) {
+        const writeElectiveHeader = () => {
+          ws.mergeCells(curRow, 1, curRow, 2);
+          ws.mergeCells(curRow, 3, curRow, 8);
+          ws.mergeCells(curRow, 9, curRow, 10);
+          ws.mergeCells(curRow, 11, curRow, 13);
+          ws.mergeCells(curRow, 14, curRow, totalCols);
+          ws.getCell(curRow, 1).value = '연번';
+          ws.getCell(curRow, 3).value = '과목';
+          ws.getCell(curRow, 9).value = '인원';
+          ws.getCell(curRow, 11).value = '협의 의견';
+          ws.getCell(curRow, 14).value = '협의 내용';
+          applyRangeStyle(curRow, 1, curRow, totalCols, {
+            font: { name: '맑은 고딕', size: 9, bold: true },
+            fill: headerFill,
+            border: thinBorder,
+            alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+          });
+          ws.getRow(curRow).height = 24;
+          curRow++;
+        };
+
+        const filtered = getPreviewElectiveRows();
+        if (filtered.length === 0) {
+          writeElectiveHeader();
+          ws.mergeCells(curRow, 1, curRow, totalCols);
+          ws.getCell(curRow, 1).value = '선택된 교과군 과목이 없습니다.';
+          applyRangeStyle(curRow, 1, curRow, totalCols, {
+            font: baseFont,
+            border: thinBorder,
+            alignment: { horizontal: 'center', vertical: 'middle' },
+          });
+          ws.getRow(curRow).height = 26;
+          curRow++;
+        } else {
+          const isZeroApplicantRow = (row) => {
+            const raw = String(row?.applicantCount ?? '').trim();
+            if (!raw) return false;
+            const m = raw.match(/\d+/);
+            return m ? parseInt(m[0], 10) === 0 : false;
+          };
+
+          const nonZeroRows = filtered.filter((r) => !isZeroApplicantRow(r));
+          const grouped = groupElectiveRowsByGradeSemester(nonZeroRows);
+          grouped.forEach((termGroup, gIdx) => {
+            if (gIdx > 0) {
+              ws.getRow(curRow).height = 8;
+              curRow++;
+            }
+            ws.mergeCells(curRow, 1, curRow, totalCols);
+            ws.getCell(curRow, 1).value = `[${termGroup.label}]`;
+            ws.getCell(curRow, 1).font = { name: '맑은 고딕', size: 10, bold: true };
+            ws.getRow(curRow).height = 20;
+            curRow++;
+
+            writeElectiveHeader();
+
+            termGroup.rows.forEach((row, idx) => {
+              ws.mergeCells(curRow, 1, curRow, 2);
+              ws.mergeCells(curRow, 3, curRow, 8);
+              ws.mergeCells(curRow, 9, curRow, 10);
+              ws.mergeCells(curRow, 11, curRow, 13);
+              ws.mergeCells(curRow, 14, curRow, totalCols);
+              ws.getCell(curRow, 1).value = idx + 1;
+              ws.getCell(curRow, 3).value = row.subjectName || '-';
+              ws.getCell(curRow, 9).value = row.applicantCount || '-';
+              ws.getCell(curRow, 11).value = row.finalDecision || '';
+              ws.getCell(curRow, 14).value = row.opinion || '-';
+
+              applyRangeStyle(curRow, 1, curRow, totalCols, {
+                font: { name: '맑은 고딕', size: 9 },
+                border: thinBorder,
+                alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+              });
+              applyRangeStyle(curRow, 3, curRow, 8, {
+                font: { name: '맑은 고딕', size: 9, bold: true },
+                border: thinBorder,
+                alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
+              });
+              applyRangeStyle(curRow, 14, curRow, totalCols, {
+                font: { name: '맑은 고딕', size: 9 },
+                border: thinBorder,
+                alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
+              });
+              ws.getRow(curRow).height = Math.max(22, estimateLineCount(row.opinion, 24) * 15 + 6);
+              curRow++;
+            });
+          });
+        }
+      } else {
+        ws.mergeCells(curRow, 1, curRow, 2);
+        ws.mergeCells(curRow, 3, curRow, 8);
+        ws.mergeCells(curRow, 9, curRow, 18);
+        ws.mergeCells(curRow, 19, curRow, totalCols);
+        ws.getCell(curRow, 1).value = '연번';
+        ws.getCell(curRow, 3).value = '안건';
+        ws.getCell(curRow, 9).value = '주요 협의 내용';
+        ws.getCell(curRow, 19).value = '결정 사항 / 비고';
+        applyRangeStyle(curRow, 1, curRow, totalCols, {
+          font: boldFont,
+          fill: headerFill,
+          border: thinBorder,
+          alignment: { horizontal: 'center', vertical: 'middle' },
+        });
+        ws.getRow(curRow).height = 24;
+        curRow++;
+
+        const agendasToExport =
+          state.agendas.length > 0
+            ? state.agendas
+            : [{ topic: '-', content: '등록된 안건 없음', decision: '-' }];
+
+        agendasToExport.forEach((item, idx) => {
+          ws.mergeCells(curRow, 1, curRow, 2);
+          ws.mergeCells(curRow, 3, curRow, 8);
+          ws.mergeCells(curRow, 9, curRow, 18);
+          ws.mergeCells(curRow, 19, curRow, totalCols);
+
+          ws.getCell(curRow, 1).value = idx + 1;
+          ws.getCell(curRow, 3).value = item.topic || '-';
+          ws.getCell(curRow, 9).value = item.content || '-';
+          ws.getCell(curRow, 19).value = item.decision || '-';
+
+          applyRangeStyle(curRow, 1, curRow, 2, {
+            font: boldFont,
+            border: thinBorder,
+            alignment: { horizontal: 'center', vertical: 'middle' },
+          });
+          applyRangeStyle(curRow, 3, curRow, 8, {
+            font: boldFont,
+            border: thinBorder,
+            alignment: { horizontal: 'left', vertical: 'top', wrapText: true },
+          });
+          applyRangeStyle(curRow, 9, curRow, 18, {
+            font: baseFont,
+            border: thinBorder,
+            alignment: { horizontal: 'left', vertical: 'top', wrapText: true },
+          });
+          applyRangeStyle(curRow, 19, curRow, totalCols, {
+            font: baseFont,
+            border: thinBorder,
+            alignment: { horizontal: 'left', vertical: 'top', wrapText: true },
+          });
+
+          const maxLines = Math.max(
+            estimateLineCount(item.topic, 18),
+            estimateLineCount(item.content, 28),
+            estimateLineCount(item.decision, 16)
+          );
+          ws.getRow(curRow).height = Math.max(30, maxLines * 16 + 8);
+          curRow++;
+        });
+      }
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      triggerDownload(blob, `${safeTitle}.xlsx`);
+      showToast('A4 공문서 양식 엑셀(.xlsx)을 다운로드했습니다.');
+    } catch (err) {
+      console.error(err);
+      exportFallbackHtmlExcel(`${safeTitle}.xls`);
+      showToast('엑셀(.xls) 파일로 다운로드했습니다.');
+    }
+  }
+
+  function exportFallbackHtmlExcel(filename) {
+    const docHtml = document.getElementById('a4Document').innerHTML;
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office"
+            xmlns:x="urn:schemas-microsoft-com:office:excel"
+            xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="UTF-8" />
+        <style>
+          table { border-collapse: collapse; width: 100%; font-family: '맑은 고딕', sans-serif; }
+          th, td { border: 1px solid #1e293b; padding: 6px; font-size: 10pt; }
+          th { background-color: #f1f5f9; font-weight: bold; }
+        </style>
+      </head>
+      <body>${docHtml}</body>
+      </html>
+    `;
+    const blob = new Blob(['\uFEFF', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    triggerDownload(blob, filename);
+  }
+
+  // 초기화 실행
+  syncInputsFromState();
+  renderPreview();
+  applyZoom(currentZoom);
+  bindEvents();
+})();

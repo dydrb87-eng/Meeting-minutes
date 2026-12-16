@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>상지대관령고등학교 교과협의록 작성 프로그램</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- 상단 툴바 (인쇄 시 숨김) -->
+  <header class="app-header no-print">
+    <div class="header-left">
+      <div class="logo-badge">공문서</div>
+      <div class="header-title-wrap">
+        <input
+          type="text"
+          id="appProgramTitle"
+          class="app-title-input"
+          value="상지대관령고등학교 교과협의록 작성 프로그램"
+          aria-label="프로그램 제목 (학교명 포함 자유 수정 가능)"
+          title="클릭하여 제목 및 학교명을 자유롭게 수정할 수 있습니다"
+        />
+        <p class="subtitle">입력과 동시에 A4 공문서 양식으로 자동 조판됩니다 · 제목의 학교명이 하단 기관명에 반영됩니다</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" id="btnSample" class="btn btn-ghost" title="예시 데이터 채우기">
+        예시 불러오기
+      </button>
+      <button type="button" id="btnReset" class="btn btn-ghost" title="모든 입력 초기화">
+        초기화
+      </button>
+      <div class="divider-v"></div>
+      <button type="button" id="btnExportJson" class="btn btn-outline" title="작성 내용을 JSON 파일로 저장">
+        저장(.json)
+      </button>
+      <label class="btn btn-outline file-label" title="저장된 JSON 파일 불러오기">
+        불러오기
+        <input type="file" id="inputImportJson" accept=".json" hidden />
+      </label>
+      <div class="divider-v"></div>
+      <button type="button" id="btnPreviewToggle" class="btn btn-secondary">
+        <span class="icon">🔍</span> 인쇄 미리보기
+      </button>
+      <button type="button" id="btnDownloadExcel" class="btn btn-success">
+        <span class="icon">📊</span> 엑셀 다운로드
+      </button>
+      <button type="button" id="btnPrint" class="btn btn-primary">
+        <span class="icon">🖨️</span> 인쇄하기
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 작업 영역 -->
+  <main class="workspace">
+    <!-- 좌측: 입력 폼 (인쇄 시 & 미리보기 전용 모드 시 숨김) -->
+    <aside class="editor-panel no-print" id="editorPanel">
+      <div class="editor-scroll">
+        <!-- 1. 양식 및 결재란 설정 -->
+        <section class="form-card">
+          <div class="card-header">
+            <h2>1. 문서 기본 정보 &amp; 결재란</h2>
+          </div>
+          <div class="doc-meta-row-1">
+            <div class="form-group">
+              <label for="docType">협의록 구분</label>
+              <select id="docType">
+                <option value="선택과목 개설 논의 협의록" selected>선택과목 개설 논의 협의록</option>
+                <option value="교과 협의록">교과 협의록</option>
+                <option value="학년 협의록">학년 협의록</option>
+                <option value="부서 업무 협의록">부서 업무 협의록</option>
+                <option value="교육과정 협의록">교육과정 협의록</option>
+                <option value="custom">직접 입력</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="subjectName">교과</label>
+              <input type="text" id="subjectName" placeholder="예: 국어" />
+            </div>
+            <div class="approval-config">
+              <div class="approval-config-head">
+                <label>결재란 구성</label>
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="showApproval" checked />
+                  결재란 표시
+                </label>
+              </div>
+              <div class="approval-roles" id="approvalRolesGroup">
+                <input type="text" class="role-input" data-role-idx="0" value="담당" placeholder="직위 1" />
+                <input type="text" class="role-input" data-role-idx="1" value="부장" placeholder="직위 2" />
+                <input type="text" class="role-input" data-role-idx="2" value="교감" placeholder="직위 3" />
+                <input type="text" class="role-input" data-role-idx="3" value="교장" placeholder="직위 4" />
+              </div>
+              <p class="help-text">비워둔 직위 칸은 결재란에서 자동으로 제외됩니다.</p>
+            </div>
+          </div>
+
+          <div class="doc-meta-split">
+            <div class="doc-meta-left">
+              <div class="doc-term-row">
+                <div class="form-group">
+                  <label for="schoolYear">학년도</label>
+                  <input type="text" id="schoolYear" placeholder="예: 2026" />
+                </div>
+                <div class="form-group">
+                  <label for="semester">학기</label>
+                  <select id="semester">
+                    <option value="1">1학기</option>
+                    <option value="2">2학기</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group doc-title-group">
+                <label for="docTitle">문서 제목 <span class="label-hint">(자동 조합 · 직접 수정 가능)</span></label>
+                <textarea id="docTitle" rows="2" placeholder="예: 2026학년도 2학기&#10;선택과목 개설 논의 협의록(국어과)"></textarea>
+              </div>
+            </div>
+
+            <div class="doc-meta-right">
+              <div class="overview-inline">
+                <div class="overview-row">
+                  <div class="form-group overview-date">
+                    <label for="meetingDate">협의 일자</label>
+                    <div class="date-input-wrap">
+                      <input type="date" id="meetingDate" class="date-picker-input" />
+                    </div>
+                  </div>
+                  <div class="form-group overview-location">
+                    <label for="location">장소</label>
+                    <input type="text" id="location" placeholder="예: 교무실" />
+                  </div>
+                  <div class="form-group overview-attendees">
+                    <label for="attendees" class="attendees-label-row">
+                      <span>참석자 <span class="label-hint">(쉼표 구분)</span></span>
+                      <span id="attendeeCountBadge" class="badge">총 0명</span>
+                    </label>
+                    <textarea
+                      id="attendees"
+                      rows="1"
+                      placeholder="예: 임현희, 송용규"
+                    ></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 협의 안건 및 내용 -->
+        <section class="form-card">
+          <div class="card-header">
+            <h2 id="agendaSectionHeading">2. 협의 안건 및 내용</h2>
+            <div class="card-header-actions">
+              <div class="mode-tabs" role="tablist" aria-label="협의 안건 작성 방식">
+                <button type="button" id="btnModeStandard" class="mode-tab-btn active" role="tab" aria-selected="true">일반 안건</button>
+                <button type="button" id="btnModeElective" class="mode-tab-btn" role="tab" aria-selected="false">선택과목 엑셀 표</button>
+              </div>
+              <button type="button" id="btnAddAgenda" class="btn btn-sm btn-primary">+ 안건 추가</button>
+            </div>
+          </div>
+
+          <!-- 일반 협의록용 안건 리스트 -->
+          <div id="standardAgendaWrap">
+            <div id="agendaList" class="agenda-list">
+              <!-- JS에서 동적 생성 -->
+            </div>
+          </div>
+
+          <!-- 선택과목 개설 논의용 양식 -->
+          <div id="electiveSectionWrap" class="elective-wrap hidden">
+            <div class="elective-upload-box">
+              <div class="elective-upload-info">
+                <strong>선택과목 수강신청 현황 엑셀 업로드</strong>
+                <p>엑셀(.xlsx, .xls)의 <strong>'전체 통합'</strong> 시트 탭에서 연번, 학년, 학기, 교과군, 과목명, 수강 신청 인원, 개설 상태 등을 불러옵니다.</p>
+              </div>
+              <div class="elective-upload-actions">
+                <label class="btn btn-sm btn-primary file-label">
+                  📂 엑셀 파일 업로드
+                  <input type="file" id="inputElectiveExcel" accept=".xlsx,.xls,.csv" hidden />
+                </label>
+                <button type="button" id="btnLoadSampleElective" class="btn btn-sm btn-outline">
+                  샘플 표 채우기
+                </button>
+              </div>
+              <div id="electiveFileStatus" class="elective-file-status">
+                업로드된 파일이 없습니다.
+              </div>
+            </div>
+
+            <!-- 교과군 및 학년~개설상태 필터 -->
+            <div id="subjectGroupFilterBox" class="subject-filter-box hidden">
+              <div class="subject-group-col">
+                <div class="subject-filter-header">
+                  <span class="filter-title">1) 추출된 교과군 선택 <span class="label-hint">(체크박스로 선택)</span></span>
+                  <div class="filter-quick-btns">
+                    <button type="button" id="btnSelectAllGroups" class="btn-link">전체 선택</button>
+                    <span>·</span>
+                    <button type="button" id="btnClearAllGroups" class="btn-link">전체 해제</button>
+                  </div>
+                </div>
+                <div id="subjectGroupCheckboxes" class="subject-checkbox-grid">
+                  <!-- JS에서 동적 생성 -->
+                </div>
+              </div>
+              <div class="elective-subfilters-col">
+                <div id="electiveSubfilters" class="elective-subfilters">
+                  <div class="subfilter-pills-header">개설 상태 필터 <span class="label-hint">(클릭하여 필터링)</span></div>
+                  <div id="electiveStatusFilterPills" class="status-filter-pills">
+                    <!-- JS에서 동적 생성 -->
+                  </div>
+                </div>
+                <div class="elective-group-notice">
+                  <p class="notice-heading">협의록 작성 시,<br />다음의 과목은 함께 협의록을 작성해 주세요</p>
+                  <p class="notice-groups">
+                    예술체육<br />
+                    영어, 한문, 제2외국어<br />
+                    기술가정, 정보, 교양
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 선택된 교과군 과목 목록 및 협의 의견 입력 -->
+            <div id="electiveRowsEditor" class="elective-rows-editor">
+              <!-- JS에서 동적 생성 -->
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- 우측: A4 실시간 미리보기 / 인쇄 미리보기 영역 -->
+    <section class="preview-panel" id="previewPanel">
+      <!-- 미리보기 상단 컨트롤 바 (인쇄 시 숨김) -->
+      <div class="preview-toolbar no-print">
+        <div class="preview-status">
+          <span class="dot-live"></span>
+          <span id="previewModeLabel">실시간 A4 공문서 미리보기</span>
+        </div>
+        <div class="zoom-controls">
+          <button type="button" class="btn-zoom" data-zoom="0.65">65%</button>
+          <button type="button" class="btn-zoom" data-zoom="0.8">80%</button>
+          <button type="button" class="btn-zoom active" data-zoom="0.9">90%</button>
+          <button type="button" class="btn-zoom" data-zoom="1">100%</button>
+          <button type="button" id="btnExitPreview" class="btn btn-sm btn-primary hidden">
+            편집으로 돌아가기
+          </button>
+        </div>
+      </div>
+
+      <!-- A4 용지 컨테이너 -->
+      <div class="preview-viewport" id="previewViewport">
+        <div class="a4-sheet-wrapper" id="a4SheetWrapper">
+          <div id="pvPaginatedContainer" class="pv-paginated-container no-print" aria-label="A4 페이지별 미리보기"></div>
+          <article class="a4-page a4-source-hidden" id="a4Document" aria-label="A4 공문서 협의록 미리보기">
+            <!-- 문서 상단: 제목 + 결재란 -->
+            <div class="doc-header-row">
+              <div class="doc-title-area">
+                <h1 class="doc-title" id="pvDocTitle">교과 협의록</h1>
+              </div>
+
+              <table class="approval-table" id="pvApprovalTable">
+                <!-- JS에서 동적 생성 -->
+              </table>
+            </div>
+
+            <!-- 협의 개요 표 -->
+            <table class="doc-table info-table">
+              <colgroup>
+                <col style="width: 16%;" />
+                <col style="width: 34%;" />
+                <col style="width: 16%;" />
+                <col style="width: 34%;" />
+              </colgroup>
+              <tbody>
+                <tr>
+                  <th>협의 일자</th>
+                  <td id="pvDate">-</td>
+                  <th>장소</th>
+                  <td id="pvLocation">-</td>
+                </tr>
+                <tr>
+                  <th>참석자</th>
+                  <td colspan="3" id="pvAttendees" class="wrap-cell">-</td>
+                </tr>
+                <tr>
+                  <th>안건</th>
+                  <td colspan="3" id="pvAgendaSummary" class="wrap-cell agenda-summary-cell">-</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- 협의 안건 및 내용 표 -->
+            <div class="doc-section-title" id="pvAgendaSectionTitle">▣ 협의 안건 및 내용</div>
+            <table class="doc-table agenda-table" id="pvStandardAgendaTable">
+              <colgroup>
+                <col style="width: 8%;" />
+                <col style="width: 24%;" />
+                <col style="width: 46%;" />
+                <col style="width: 22%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>연번</th>
+                  <th>안건</th>
+                  <th>주요 협의 내용</th>
+                  <th>결정 사항 / 비고</th>
+                </tr>
+              </thead>
+              <tbody id="pvAgendaBody">
+                <!-- JS에서 동적 생성 -->
+              </tbody>
+            </table>
+
+            <!-- 선택과목 개설 논의 전용 (학년·학기별 표 동적 생성) -->
+            <div id="pvElectiveTablesWrap" class="pv-elective-tables-wrap hidden">
+              <!-- JS에서 학년·학기별 표 동적 생성 -->
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <!-- 가운데 안내 모달 -->
+  <div id="centerNoticeModal" class="center-modal-backdrop no-print hidden" role="dialog" aria-modal="true" aria-labelledby="centerNoticeMessage">
+    <div class="center-modal-card">
+      <p id="centerNoticeMessage" class="center-modal-message"></p>
+      <div class="center-modal-actions">
+        <button type="button" id="btnCenterNoticeOk" class="btn btn-sm btn-primary">확인</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

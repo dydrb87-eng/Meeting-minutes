@@ -1162,6 +1162,12 @@ textarea {
   font-size: 12px;
 }
 
+.approval-roles input::placeholder {
+  color: #1d4ed8;
+  opacity: 1;
+  font-style: italic;
+}
+
 .help-text {
   margin: 6px 0 0;
   font-size: 11px;

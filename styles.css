@@ -1079,6 +1079,8 @@ textarea {
   text-align: left;
   white-space: pre-wrap;
   word-break: break-word;
+  padding-left: 12px;
+  padding-right: 8px;
 }
 
 .doc-table.elective-table td.col-subject-name {

@@ -1433,6 +1433,10 @@
         else if (startsWithClose) finalDecision = '폐강';
         else if (startsWithOpen) finalDecision = '개설';
 
+        const cleanedOpinion = (startsWithClose || startsWithOpen)
+          ? opinionText.replace(/^[\s\[\(]*(?:개설|폐강)[\]\)\s.:,-]*/, '').trim()
+          : '';
+
         parsedRows.push({
           id: `row-${r}-${Date.now()}`,
           grade: colMap.grade >= 0 ? String(row[colMap.grade] ?? '').trim() : '',
@@ -1444,7 +1448,7 @@
           openStatus: colMap.openStatus >= 0 ? String(row[colMap.openStatus] ?? '').trim() : '',
           finalDecision,
           staffOpinion: opinionText,
-          opinion: startsWithClose || startsWithOpen ? opinionText : '',
+          opinion: cleanedOpinion,
         });
       }
 

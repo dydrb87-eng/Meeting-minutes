@@ -845,6 +845,10 @@ textarea {
   overflow: hidden;
 }
 
+.editor-elective-table .elective-opinion-input.is-unselected {
+  min-height: 58px;
+}
+
 .editor-elective-table .elective-opinion-input.is-unselected::placeholder {
   color: #1d4ed8;
   opacity: 1;

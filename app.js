@@ -627,6 +627,18 @@
     });
   }
 
+  function isDecisionChangedSubject(row) {
+    const status = String(row?.openStatus || '').trim();
+    const decision = String(row?.finalDecision || '').trim();
+    if ((status.includes('협의') || status.includes('개설')) && decision === '폐강') {
+      return true;
+    }
+    if (status.includes('폐강') && decision === '개설') {
+      return true;
+    }
+    return false;
+  }
+
   function getPreviewElectiveRows() {
     return getFilteredElectiveRows().filter((r) => {
       const raw = String(r?.applicantCount ?? '').trim();
@@ -1037,7 +1049,7 @@
               .map((row, idx) => `
                   <tr>
                     <td>${idx + 1}</td>
-                    <td class="col-subject-name">${escapeHtml(row.subjectName || '-')}</td>
+                    <td class="col-subject-name${isDecisionChangedSubject(row) ? ' subject-underlined' : ''}">${escapeHtml(row.subjectName || '-')}</td>
                     <td>${escapeHtml(row.applicantCount || '-')}</td>
                     <td>${escapeHtml(row.openStatus || '-')}</td>
                     <td>${escapeHtml(row.finalDecision || '')}</td>
@@ -2230,7 +2242,7 @@
                 alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
               });
               applyRangeStyle(curRow, 3, curRow, 7, {
-                font: { name: '맑은 고딕', size: 9, bold: true },
+                font: { name: '맑은 고딕', size: 9, bold: true, underline: isDecisionChangedSubject(row) },
                 border: thinBorder,
                 alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
               });

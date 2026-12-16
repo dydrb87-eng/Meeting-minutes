@@ -1108,6 +1108,11 @@ textarea {
   padding-right: 8px;
 }
 
+.doc-table.elective-table td.col-subject-name.subject-underlined {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .doc-table.elective-table th:nth-child(2),
 .doc-table.elective-table td.col-subject-name {
   width: var(--subject-col-width, 1px);

@@ -1077,15 +1077,15 @@ textarea {
   line-height: 1.35;
 }
 
-.doc-table.elective-table th:not(:last-child),
-.doc-table.elective-table td:not(:last-child) {
+.doc-table.elective-table th:not(.col-opinion),
+.doc-table.elective-table td:not(.col-opinion) {
   width: 1px;
   white-space: nowrap;
   padding: 5px 8px;
 }
 
-.doc-table.elective-table th:last-child,
-.doc-table.elective-table td:last-child {
+.doc-table.elective-table th.col-opinion,
+.doc-table.elective-table td.col-opinion {
   width: 100%;
 }
 

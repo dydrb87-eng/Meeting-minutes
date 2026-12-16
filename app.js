@@ -926,7 +926,7 @@
               <th>과목</th>
               <th>인원</th>
               <th>협의 의견</th>
-              <th>협의 내용</th>
+              <th class="col-opinion">협의 내용</th>
             </tr>
           </thead>
           <tbody>

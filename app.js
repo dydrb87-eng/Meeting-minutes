@@ -1394,11 +1394,17 @@
         const subjName = colMap.subjectName >= 0 ? String(row[colMap.subjectName] ?? '').trim() : '';
         if (!subjGroup && !subjName) continue;
 
+        const opinionText = colMap.opinion >= 0 ? String(row[colMap.opinion] ?? '').trim() : '';
+
         let finalDecision = '';
         const closeVal = colMap.closeConfirm >= 0 ? row[colMap.closeConfirm] : '';
         const openVal = colMap.openConfirm >= 0 ? row[colMap.openConfirm] : '';
         if (isTruthyMark(closeVal)) finalDecision = '폐강';
         else if (isTruthyMark(openVal)) finalDecision = '개설';
+        else if (opinionText) {
+          if (/^[\s\[\(]*폐강/.test(opinionText)) finalDecision = '폐강';
+          else if (/^[\s\[\(]*개설/.test(opinionText)) finalDecision = '개설';
+        }
 
         parsedRows.push({
           id: `row-${r}-${Date.now()}`,
@@ -1410,8 +1416,8 @@
             colMap.applicantCount >= 0 ? String(row[colMap.applicantCount] ?? '').trim() : '',
           openStatus: colMap.openStatus >= 0 ? String(row[colMap.openStatus] ?? '').trim() : '',
           finalDecision,
-          staffOpinion: colMap.opinion >= 0 ? String(row[colMap.opinion] ?? '').trim() : '',
-          opinion: colMap.opinion >= 0 ? String(row[colMap.opinion] ?? '').trim() : '',
+          staffOpinion: opinionText,
+          opinion: opinionText,
         });
       }
 

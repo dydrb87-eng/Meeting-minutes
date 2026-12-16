@@ -846,7 +846,7 @@ textarea {
 }
 
 .editor-elective-table .elective-opinion-input.is-unselected {
-  min-height: 58px;
+  min-height: 44px;
 }
 
 .editor-elective-table .elective-opinion-input.is-unselected::placeholder {

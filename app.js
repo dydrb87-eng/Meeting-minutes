@@ -787,7 +787,7 @@
       const opinionPlaceholder = isConsultStatus
         ? '개설 또는 폐강을 선택 후 협의 내용을 입력해 주세요.'
         : isUnselected
-          ? "'없음(미작성)'인 경우, 다음과 같이 협의된 것으로 처리합니다.\n폐강 예정 과목: 폐강\n개설 예정 과목: 개설"
+          ? "'없음(미작성)'인 경우, 다음과 같이 협의된 것으로 처리합니다.\n(폐강 예정 과목: 폐강  /  개설 예정 과목: 개설)"
           : '협의 내용 입력 (Enter로 줄바꿈)';
       const emptyOptionHtml = isConsultStatus
         ? (decisionVal === '' ? '<option value="" disabled selected>선택 필수</option>' : '')
@@ -1754,7 +1754,7 @@
           const isUnselected = target.finalDecision === '';
           opinionInput.classList.toggle('is-unselected', isUnselected);
           opinionInput.placeholder = isUnselected
-            ? "'없음(미작성)'인 경우, 다음과 같이 협의된 것으로 처리합니다.\n폐강 예정 과목: 폐강\n개설 예정 과목: 개설"
+            ? "'없음(미작성)'인 경우, 다음과 같이 협의된 것으로 처리합니다.\n(폐강 예정 과목: 폐강  /  개설 예정 과목: 개설)"
             : '협의 내용 입력 (Enter로 줄바꿈)';
         }
         if (target.finalDecision === '' || target.finalDecision === '폐강') {

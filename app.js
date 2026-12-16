@@ -90,6 +90,7 @@
       useElectiveTemplate: true,
       electiveFilters: { grade: '', semester: '', openStatus: '' },
       autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
+      mergeSameOpinion: false,
     };
     initial.docTitle = buildDocTitle(initial);
     return initial;
@@ -218,6 +219,7 @@
       useElectiveTemplate: true,
       electiveFilters: { grade: '', semester: '', openStatus: '' },
       autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
+      mergeSameOpinion: false,
     };
     sample.docTitle = buildDocTitle(sample);
     return sample;
@@ -739,6 +741,9 @@
       <div class="elective-autofill-bar">
         <span class="autofill-hint" id="autoFillHintText">${escapeHtml(getAutoFillHintText(cfg))}</span>
         <div class="autofill-actions">
+          <button type="button" id="btnMergeSameOpinion" class="btn btn-sm ${state.mergeSameOpinion ? 'btn-primary' : 'btn-outline'}" title="연속된 동일 협의 내용 셀 병합">
+            🔗 동일 내용 병합${state.mergeSameOpinion ? ' ✓' : ''}
+          </button>
           <button type="button" id="btnAutoFillOpinion" class="btn btn-sm btn-outline">
             ✨ 협의 내용 자동 채우기
           </button>
@@ -1178,6 +1183,9 @@
 
     container.innerHTML = '';
     pages.forEach((sheet, idx) => {
+      if (state.mergeSameOpinion) {
+        sheet.querySelectorAll('.elective-table tbody').forEach(applyOpinionRowspan);
+      }
       const wrapper = document.createElement('div');
       wrapper.className = 'a4-page-block';
       const label = document.createElement('div');
@@ -1187,6 +1195,42 @@
       wrapper.appendChild(sheet);
       container.appendChild(wrapper);
     });
+
+    if (state.mergeSameOpinion && isElectiveMode()) {
+      el.pvElectiveTablesWrap.querySelectorAll('.elective-table tbody').forEach(applyOpinionRowspan);
+    }
+  }
+
+  function applyOpinionRowspan(tbody) {
+    if (!tbody) return;
+    const rows = Array.from(tbody.rows);
+    let i = 0;
+    while (i < rows.length) {
+      const cell = rows[i].cells[4];
+      if (!cell) {
+        i++;
+        continue;
+      }
+      const text = cell.textContent.trim();
+      if (!text || text === '-') {
+        i++;
+        continue;
+      }
+      let span = 1;
+      while (i + span < rows.length) {
+        const nextCell = rows[i + span].cells[4];
+        if (!nextCell || nextCell.textContent.trim() !== text) break;
+        span++;
+      }
+      if (span > 1) {
+        cell.rowSpan = span;
+        for (let k = 1; k < span; k++) {
+          const removeCell = rows[i + k].cells[4];
+          if (removeCell) removeCell.remove();
+        }
+      }
+      i += span;
+    }
   }
 
   function autoFillElectiveOpinions() {
@@ -1617,6 +1661,18 @@
 
     // 선택과목 개설 확정/의견 입력 & 자동 채우기 & 설정
     el.electiveRowsEditor.addEventListener('click', (e) => {
+      if (e.target.closest('#btnMergeSameOpinion')) {
+        state.mergeSameOpinion = !state.mergeSameOpinion;
+        saveState();
+        renderElectiveEditor();
+        renderPreview();
+        showToast(
+          state.mergeSameOpinion
+            ? '동일 협의 내용 셀 병합을 적용했습니다.'
+            : '동일 협의 내용 셀 병합을 해제했습니다.'
+        );
+        return;
+      }
       if (e.target.closest('#btnAutoFillOpinion')) {
         autoFillElectiveOpinions();
         return;
@@ -2084,6 +2140,7 @@
 
             writeElectiveHeader();
 
+            const termStartRow = curRow;
             termGroup.rows.forEach((row, idx) => {
               ws.mergeCells(curRow, 1, curRow, 2);
               ws.mergeCells(curRow, 3, curRow, 8);
@@ -2114,6 +2171,39 @@
               ws.getRow(curRow).height = Math.max(22, estimateLineCount(row.opinion, 24) * 15 + 6);
               curRow++;
             });
+
+            if (state.mergeSameOpinion) {
+              let rIdx = 0;
+              while (rIdx < termGroup.rows.length) {
+                const text = String(termGroup.rows[rIdx].opinion || '').trim();
+                if (!text || text === '-') {
+                  rIdx++;
+                  continue;
+                }
+                let span = 1;
+                while (
+                  rIdx + span < termGroup.rows.length &&
+                  String(termGroup.rows[rIdx + span].opinion || '').trim() === text
+                ) {
+                  span++;
+                }
+                if (span > 1) {
+                  const r1 = termStartRow + rIdx;
+                  const r2 = r1 + span - 1;
+                  ws.unMergeCells(r1, 14, r1, totalCols);
+                  for (let k = 1; k < span; k++) {
+                    ws.unMergeCells(r1 + k, 14, r1 + k, totalCols);
+                  }
+                  ws.mergeCells(r1, 14, r2, totalCols);
+                  applyRangeStyle(r1, 14, r2, totalCols, {
+                    font: { name: '맑은 고딕', size: 9 },
+                    border: thinBorder,
+                    alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
+                  });
+                }
+                rIdx += span;
+              }
+            }
           });
         }
       } else {

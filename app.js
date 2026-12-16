@@ -691,7 +691,7 @@
     const filtered = getFilteredElectiveRows();
     if (state.selectedSubjectGroups.length === 0) {
       el.electiveRowsEditor.innerHTML =
-        '<p class="help-text">위 <strong>추출된 교과군 선택</strong>에서 작성할 교과군을 체크해 주세요.</p>';
+        '<p class="help-text">위 <strong>교과군 선택</strong>에서 작성할 교과군을 체크해 주세요.</p>';
       return;
     }
     if (filtered.length === 0) {

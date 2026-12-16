@@ -244,8 +244,8 @@ body {
 
 .doc-meta-row-1 {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto;
-  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
   margin-bottom: 12px;
   align-items: start;
 }
@@ -1095,7 +1095,7 @@ textarea {
 }
 
 .approval-config {
-  padding-left: 10px;
+  padding-left: 14px;
   border-left: 1px dashed var(--border-color);
   min-width: 0;
 }

@@ -1330,7 +1330,7 @@ body.preview-mode .preview-status {
   min-height: 297mm;
   background: #ffffff;
   color: #000000;
-  padding: 12mm 14mm;
+  padding: 12mm 20mm;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
   font-family: 'Malgun Gothic', '맑은 고딕', 'Pretendard', sans-serif;
   font-size: 10pt;
@@ -1671,7 +1671,7 @@ body.preview-mode .a4-page-label {
 /* ===== 인쇄 전용 스타일 ===== */
 @page {
   size: A4 portrait;
-  margin: 12mm 14mm;
+  margin: 12mm 20mm;
 }
 
 @media print {

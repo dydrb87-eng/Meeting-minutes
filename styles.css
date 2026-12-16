@@ -17,6 +17,7 @@
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
   --doc-border: #1e293b;
   --doc-header-bg: #e8eef7;
+  --doc-font-family: 'Malgun Gothic', '맑은 고딕', 'Pretendard', sans-serif;
 }
 
 * {
@@ -1331,6 +1332,34 @@ textarea {
   color: #fff;
 }
 
+.font-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.font-select-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.font-select {
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.font-select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
 .preview-viewport {
   flex: 1;
   overflow: auto;
@@ -1375,7 +1404,7 @@ body.preview-mode .preview-status {
   color: #000000;
   padding: 20mm 20mm 12mm;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
-  font-family: 'Malgun Gothic', '맑은 고딕', 'Pretendard', sans-serif;
+  font-family: var(--doc-font-family);
   font-size: 10pt;
   line-height: 1.45;
   display: flex;

@@ -61,6 +61,20 @@
     closeText: '선택한 인원이 개설 기준 인원 이하이므로 폐강하기로 협의함.',
   };
 
+  const DOC_FONT_MAP = {
+    malgun: "'Malgun Gothic', '맑은 고딕', 'Pretendard', sans-serif",
+    pretendard: "'Pretendard', 'Malgun Gothic', sans-serif",
+    'noto-sans': "'Noto Sans KR', 'Malgun Gothic', sans-serif",
+    'ibm-plex': "'IBM Plex Sans KR', 'Malgun Gothic', sans-serif",
+    'gothic-a1': "'Gothic A1', 'Malgun Gothic', sans-serif",
+    'nanum-gothic': "'Nanum Gothic', 'Malgun Gothic', sans-serif",
+    'gowun-dodum': "'Gowun Dodum', 'Malgun Gothic', sans-serif",
+    'noto-serif': "'Noto Serif KR', 'Nanum Myeongjo', serif",
+    'nanum-myeongjo': "'Nanum Myeongjo', 'Noto Serif KR', serif",
+    'gowun-batang': "'Gowun Batang', 'Nanum Myeongjo', serif",
+    hahmlet: "'Hahmlet', 'Nanum Myeongjo', serif",
+  };
+
   let autoFillSettingsOpen = false;
 
   const createDefaultState = () => {
@@ -93,6 +107,7 @@
       electiveFilters: { grade: '', semester: '', openStatus: '' },
       autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
       mergeSameOpinion: false,
+      docFont: 'malgun',
     };
     initial.docTitle = buildDocTitle(initial);
     return initial;
@@ -222,6 +237,7 @@
       electiveFilters: { grade: '', semester: '', openStatus: '' },
       autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
       mergeSameOpinion: false,
+      docFont: 'malgun',
     };
     sample.docTitle = buildDocTitle(sample);
     return sample;
@@ -284,6 +300,7 @@
     inputImportJson: document.getElementById('inputImportJson'),
     btnDownloadExcel: document.getElementById('btnDownloadExcel'),
     btnPrint: document.getElementById('btnPrint'),
+    docFontSelect: document.getElementById('docFontSelect'),
     previewModeLabel: document.getElementById('previewModeLabel'),
     a4SheetWrapper: document.getElementById('a4SheetWrapper'),
     zoomButtons: document.querySelectorAll('.btn-zoom'),
@@ -311,6 +328,7 @@
         approvalRoles: state.approvalRoles,
         showApproval: state.showApproval,
         mergeSameOpinion: Boolean(state.mergeSameOpinion),
+        docFont: state.docFont || 'malgun',
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
@@ -583,6 +601,7 @@
     el.meetingDate.value = state.meetingDate || '';
     el.location.value = state.location || '';
     el.attendees.value = state.attendees || '';
+    applyDocFont(state.docFont || 'malgun');
 
     updateElectiveModeUI();
     renderAgendaEditor();
@@ -1378,6 +1397,14 @@
     showToast(`${updatedCount}개 과목의 협의 내용을 자동 채우기 했습니다.`);
   }
 
+  function applyDocFont(fontKey) {
+    const key = DOC_FONT_MAP[fontKey] ? fontKey : 'malgun';
+    document.documentElement.style.setProperty('--doc-font-family', DOC_FONT_MAP[key]);
+    if (el.docFontSelect) {
+      el.docFontSelect.value = key;
+    }
+  }
+
   function applyZoom(zoom) {
     currentZoom = zoom;
     el.a4SheetWrapper.style.transform = `scale(${zoom})`;
@@ -1855,7 +1882,18 @@
       }
     });
 
-    // 줌 버튼
+    // 줌 버튼 & 글씨체 선택
+    el.docFontSelect?.addEventListener('change', (e) => {
+      state.docFont = e.target.value;
+      applyDocFont(state.docFont);
+      saveUserSettings();
+      saveState();
+      renderPreview();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => renderPreview());
+      }
+    });
+
     el.zoomButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         applyZoom(Number(btn.dataset.zoom));

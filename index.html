@@ -5,9 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>상지대관령고등학교 교과협의록 작성 프로그램</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
+  />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
   <link rel="stylesheet" href="styles.css" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
@@ -221,6 +227,27 @@
           <span id="previewModeLabel">실시간 미리보기</span>
         </div>
         <div class="zoom-controls">
+          <label class="font-select-wrap" title="미리보기 및 인쇄 문서 글씨체 변경">
+            <span class="font-select-label">글씨체</span>
+            <select id="docFontSelect" class="font-select" aria-label="문서 글씨체 선택">
+              <optgroup label="고딕 (산세리프)">
+                <option value="malgun">맑은 고딕 (기본)</option>
+                <option value="pretendard">프리텐다드 (Pretendard)</option>
+                <option value="noto-sans">본고딕 (Noto Sans KR)</option>
+                <option value="ibm-plex">IBM Plex Sans KR</option>
+                <option value="gothic-a1">고딕 A1 (Gothic A1)</option>
+                <option value="nanum-gothic">나눔고딕 (Nanum Gothic)</option>
+                <option value="gowun-dodum">고운돋움 (Gowun Dodum)</option>
+              </optgroup>
+              <optgroup label="명조 / 바탕 (세리프)">
+                <option value="noto-serif">본명조 (Noto Serif KR)</option>
+                <option value="nanum-myeongjo">나눔명조 (Nanum Myeongjo)</option>
+                <option value="gowun-batang">고운바탕 (Gowun Batang)</option>
+                <option value="hahmlet">함렛 (Hahmlet)</option>
+              </optgroup>
+            </select>
+          </label>
+          <div class="divider-v"></div>
           <button type="button" class="btn-zoom" data-zoom="0.65">65%</button>
           <button type="button" class="btn-zoom active" data-zoom="0.8">80%</button>
           <button type="button" class="btn-zoom" data-zoom="0.9">90%</button>

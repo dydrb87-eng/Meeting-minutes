@@ -234,7 +234,6 @@
     docType: document.getElementById('docType'),
     schoolYear: document.getElementById('schoolYear'),
     semester: document.getElementById('semester'),
-    docTitle: document.getElementById('docTitle'),
     showApproval: document.getElementById('showApproval'),
     approvalRolesGroup: document.getElementById('approvalRolesGroup'),
     roleInputs: document.querySelectorAll('.role-input'),
@@ -537,7 +536,6 @@
     el.docType.value = state.docType || 'custom';
     el.schoolYear.value = state.schoolYear || '';
     el.semester.value = state.semester || '1';
-    el.docTitle.value = state.docTitle || '';
     el.showApproval.checked = Boolean(state.showApproval);
     el.approvalRolesGroup.style.display = state.showApproval ? 'grid' : 'none';
     el.roleInputs.forEach((input, idx) => {
@@ -1330,7 +1328,6 @@
   function refreshAutoTitle() {
     if (state.docType !== 'custom') {
       state.docTitle = buildDocTitle(state);
-      el.docTitle.value = state.docTitle;
     }
   }
 
@@ -1542,7 +1539,6 @@
     });
 
     const textBindings = [
-      ['docTitle', 'docTitle'],
       ['meetingDate', 'meetingDate'],
       ['location', 'location'],
       ['attendees', 'attendees'],

@@ -277,7 +277,10 @@
 
     // 컨트롤 버튼
     btnReset: document.getElementById('btnReset'),
+    btnSetSaveDirectory: document.getElementById('btnSetSaveDirectory'),
+    saveDirButtonText: document.getElementById('saveDirButtonText'),
     btnExportJson: document.getElementById('btnExportJson'),
+    btnImportJson: document.getElementById('btnImportJson'),
     inputImportJson: document.getElementById('inputImportJson'),
     btnDownloadExcel: document.getElementById('btnDownloadExcel'),
     btnPrint: document.getElementById('btnPrint'),
@@ -1880,34 +1883,211 @@
       showToast('모든 입력 내용과 설정을 기본값으로 초기화했습니다.');
     });
 
-    // JSON 저장
-    el.btnExportJson.addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    // JSON 저장 경로 지정 (IndexedDB에 폴더 핸들 저장)
+    const DIR_DB_NAME = 'minutes_app_handles_db';
+    let rememberedDirHandle = null;
+
+    function openHandlesDB() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(DIR_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('handles')) {
+            db.createObjectStore('handles');
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async function getSavedDirHandle() {
+      if (rememberedDirHandle) return rememberedDirHandle;
+      const db = await openHandlesDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('handles', 'readonly');
+          const req = tx.objectStore('handles').get('savedDirHandle');
+          req.onsuccess = () => {
+            rememberedDirHandle = req.result || null;
+            resolve(rememberedDirHandle);
+          };
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function setSavedDirHandle(handle) {
+      rememberedDirHandle = handle;
+      if (!handle) return false;
+      const db = await openHandlesDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('handles', 'readwrite');
+          tx.objectStore('handles').put(handle, 'savedDirHandle');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+    }
+
+    function updateSaveDirectoryUI(dirName) {
+      if (!el.btnSetSaveDirectory || !el.saveDirButtonText) return;
+      if (dirName) {
+        const shortName = dirName.length > 10 ? `${dirName.slice(0, 9)}…` : dirName;
+        el.saveDirButtonText.textContent = `경로: ${shortName}`;
+        el.btnSetSaveDirectory.classList.add('dir-active');
+        el.btnSetSaveDirectory.title = `현재 지정된 폴더: [${dirName}]\n클릭하면 다른 폴더로 변경할 수 있습니다.`;
+      } else {
+        el.saveDirButtonText.textContent = '경로 지정';
+        el.btnSetSaveDirectory.classList.remove('dir-active');
+        el.btnSetSaveDirectory.title = 'JSON 파일이 저장될 폴더 경로를 지정합니다 (최초 1회 설정 시 유지)';
+      }
+    }
+
+    getSavedDirHandle().then((h) => {
+      if (h) updateSaveDirectoryUI(h.name);
+    });
+
+    el.btnSetSaveDirectory?.addEventListener('click', async () => {
+      if (!window.showDirectoryPicker) {
+        showToast('이 브라우저는 폴더 직접 지정을 지원하지 않습니다. (Chrome/Edge 권장)');
+        return;
+      }
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        if (dirHandle) {
+          await setSavedDirHandle(dirHandle);
+          updateSaveDirectoryUI(dirHandle.name);
+          showToast(`저장 경로가 [${dirHandle.name}] 폴더로 지정되었습니다.`);
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          showToast('폴더 접근 권한을 얻지 못했습니다.');
+        }
+      }
+    });
+
+    // JSON 저장 (지정된 폴더 -> showSaveFilePicker -> 기본 다운로드 순)
+    el.btnExportJson.addEventListener('click', async () => {
+      const jsonStr = JSON.stringify(state, null, 2);
       const fileName = `${(state.docTitle || '협의록')
         .replace(/\s+/g, ' ')
         .trim()
         .replace(/[\\/:*?"<>|]/g, '_')}.json`;
+
+      let dirHandle = await getSavedDirHandle();
+      if (!dirHandle && window.showDirectoryPicker) {
+        try {
+          dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          if (dirHandle) {
+            await setSavedDirHandle(dirHandle);
+            updateSaveDirectoryUI(dirHandle.name);
+          }
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      if (dirHandle && window.showDirectoryPicker) {
+        try {
+          if (typeof dirHandle.queryPermission === 'function') {
+            let perm = await dirHandle.queryPermission({ mode: 'readwrite' });
+            if (perm !== 'granted') {
+              perm = await dirHandle.requestPermission({ mode: 'readwrite' });
+            }
+            if (perm !== 'granted') throw new Error('Permission denied');
+          }
+          const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(jsonStr);
+          await writable.close();
+          showToast(`[${dirHandle.name}] 폴더에 ${fileName} 저장 완료`);
+          return;
+        } catch (err) {
+          console.warn('Directory write fallback:', err);
+        }
+      }
+
+      if (window.showSaveFilePicker) {
+        try {
+          const fileHandle = await window.showSaveFilePicker({
+            suggestedName: fileName,
+            types: [{ description: 'JSON 백업 파일 (*.json)', accept: { 'application/json': ['.json'] } }],
+          });
+          const writable = await fileHandle.createWritable();
+          await writable.write(jsonStr);
+          await writable.close();
+          showToast(`지정한 경로에 ${fileName} 저장 완료`);
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      const blob = new Blob([jsonStr], { type: 'application/json' });
       triggerDownload(blob, fileName);
       showToast('JSON 파일로 저장했습니다.');
     });
 
-    // JSON 불러오기
+    // JSON 불러오기 (지정된 폴더에서 열기 지원 -> 기본 파일 입력 폴백)
+    const applyImportedJsonText = (rawText) => {
+      try {
+        const imported = JSON.parse(rawText);
+        state = {
+          ...createDefaultState(),
+          ...imported,
+          autoFillConfig: {
+            ...DEFAULT_AUTOFILL_CONFIG,
+            ...(imported.autoFillConfig || {}),
+          },
+        };
+        saveUserSettings();
+        saveState();
+        syncInputsFromState();
+        updateElectiveModeUI();
+        renderElectiveEditor();
+        renderPreview();
+        showToast('저장된 협의록을 불러왔습니다.');
+      } catch {
+        showToast('올바른 JSON 파일이 아닙니다.');
+      }
+    };
+
+    el.btnImportJson?.addEventListener('click', async () => {
+      if (window.showOpenFilePicker) {
+        try {
+          const dirHandle = await getSavedDirHandle();
+          const pickerOpts = {
+            multiple: false,
+            types: [{ description: 'JSON 백업 파일 (*.json)', accept: { 'application/json': ['.json'] } }],
+          };
+          if (dirHandle) pickerOpts.startIn = dirHandle;
+          const [fileHandle] = await window.showOpenFilePicker(pickerOpts);
+          if (!fileHandle) return;
+          const file = await fileHandle.getFile();
+          const text = await file.text();
+          applyImportedJsonText(text);
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+      el.inputImportJson.click();
+    });
+
     el.inputImportJson.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const imported = JSON.parse(reader.result);
-          state = { ...createDefaultState(), ...imported };
-          saveState();
-          syncInputsFromState();
-          renderPreview();
-          showToast('저장된 협의록을 불러왔습니다.');
-        } catch {
-          showToast('올바른 JSON 파일이 아닙니다.');
-        }
-      };
+      reader.onload = () => applyImportedJsonText(reader.result);
       reader.readAsText(file, 'utf-8');
       e.target.value = '';
     });

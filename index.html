@@ -29,13 +29,16 @@
         초기화
       </button>
       <div class="divider-v"></div>
+      <button type="button" id="btnSetSaveDirectory" class="btn btn-outline" title="JSON 파일이 저장될 폴더 경로를 지정합니다 (최초 1회 설정 시 유지)">
+        📁 <span id="saveDirButtonText">경로 지정</span>
+      </button>
       <button type="button" id="btnExportJson" class="btn btn-outline" title="작성 내용을 JSON 파일로 저장">
         저장(.json)
       </button>
-      <label class="btn btn-outline file-label" title="저장된 JSON 파일 불러오기">
+      <button type="button" id="btnImportJson" class="btn btn-outline" title="저장된 JSON 파일 불러오기">
         불러오기
-        <input type="file" id="inputImportJson" accept=".json" hidden />
-      </label>
+      </button>
+      <input type="file" id="inputImportJson" accept=".json" hidden />
       <div class="divider-v"></div>
       <button type="button" id="btnPrint" class="btn btn-primary">
         <span class="icon">🖨️</span> 인쇄하기

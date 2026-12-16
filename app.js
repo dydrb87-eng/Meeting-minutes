@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = 'minutes_app_draft_v4';
+  const SETTINGS_STORAGE_KEY = 'minutes_app_user_settings_v1';
 
   const getTodayISO = () => {
     const now = new Date();
@@ -290,16 +291,43 @@
     return state.docType === '선택과목 개설 논의 협의록' || Boolean(state.useElectiveTemplate);
   }
 
+  function loadUserSettings() {
+    try {
+      const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore storage errors
+    }
+    return {};
+  }
+
+  function saveUserSettings() {
+    try {
+      const settings = {
+        autoFillConfig: state.autoFillConfig || { ...DEFAULT_AUTOFILL_CONFIG },
+        approvalRoles: state.approvalRoles,
+        showApproval: state.showApproval,
+        mergeSameOpinion: Boolean(state.mergeSameOpinion),
+      };
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   function loadState() {
+    const userSettings = loadUserSettings();
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         return {
           ...createDefaultState(),
+          ...userSettings,
           ...parsed,
           autoFillConfig: {
             ...DEFAULT_AUTOFILL_CONFIG,
+            ...(userSettings.autoFillConfig || {}),
             ...(parsed.autoFillConfig || {}),
           },
         };
@@ -307,7 +335,14 @@
     } catch {
       // ignore storage errors
     }
-    return createDefaultState();
+    return {
+      ...createDefaultState(),
+      ...userSettings,
+      autoFillConfig: {
+        ...DEFAULT_AUTOFILL_CONFIG,
+        ...(userSettings.autoFillConfig || {}),
+      },
+    };
   }
 
   function saveState() {
@@ -1570,6 +1605,7 @@
     el.showApproval.addEventListener('change', (e) => {
       state.showApproval = e.target.checked;
       el.approvalRolesGroup.style.display = state.showApproval ? 'grid' : 'none';
+      saveUserSettings();
       saveState();
       renderPreview();
     });
@@ -1578,6 +1614,7 @@
       input.addEventListener('input', (e) => {
         const idx = Number(e.target.dataset.roleIdx);
         state.approvalRoles[idx] = e.target.value;
+        saveUserSettings();
         saveState();
         renderPreview();
       });
@@ -1692,6 +1729,7 @@
     el.electiveRowsEditor.addEventListener('click', (e) => {
       if (e.target.closest('#btnMergeSameOpinion')) {
         state.mergeSameOpinion = !state.mergeSameOpinion;
+        saveUserSettings();
         saveState();
         renderElectiveEditor();
         renderPreview();
@@ -1718,6 +1756,7 @@
       }
       if (e.target.closest('#btnResetAutoFillConfig')) {
         state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
+        saveUserSettings();
         saveState();
         renderElectiveEditor();
         showToast('자동 채우기 설정을 기본값으로 복원했습니다.');
@@ -1730,6 +1769,7 @@
         if (!state.autoFillConfig) state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
         state.autoFillConfig[key] =
           key === 'minCountThreshold' ? Math.max(0, parseInt(e.target.value, 10) || 0) : e.target.value;
+        saveUserSettings();
         saveState();
         const hintEl = document.getElementById('autoFillHintText');
         if (hintEl) hintEl.textContent = getAutoFillHintText(getAutoFillConfig());
@@ -1783,6 +1823,7 @@
         if (!state.autoFillConfig) state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
         state.autoFillConfig[key] =
           key === 'minCountThreshold' ? Math.max(0, parseInt(e.target.value, 10) || 0) : e.target.value;
+        saveUserSettings();
         saveState();
         const hintEl = document.getElementById('autoFillHintText');
         if (hintEl) hintEl.textContent = getAutoFillHintText(getAutoFillConfig());
@@ -1811,10 +1852,18 @@
       window.print();
     });
 
-    // 초기화
+    // 초기화 (사용자 설정값은 로컬에 유지)
     el.btnReset.addEventListener('click', () => {
       if (!confirm('작성 중인 모든 내용을 초기화할까요?')) return;
-      state = createDefaultState();
+      const userSettings = loadUserSettings();
+      state = {
+        ...createDefaultState(),
+        ...userSettings,
+        autoFillConfig: {
+          ...DEFAULT_AUTOFILL_CONFIG,
+          ...(userSettings.autoFillConfig || {}),
+        },
+      };
       saveState();
       syncInputsFromState();
       renderPreview();

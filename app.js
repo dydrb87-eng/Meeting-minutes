@@ -598,7 +598,7 @@
     const cfg = state.autoFillConfig || {};
     const threshold = parseInt(cfg.minCountThreshold, 10);
     return {
-      applyMode: cfg.applyMode === 'all_by_count' ? 'all_by_count' : 'consult_only',
+      applyMode: 'consult_only',
       minCountThreshold: !isNaN(threshold) && threshold >= 0 ? threshold : DEFAULT_AUTOFILL_CONFIG.minCountThreshold,
       consultOpenText: cfg.consultOpenText ?? DEFAULT_AUTOFILL_CONFIG.consultOpenText,
       closeToOpenText: cfg.closeToOpenText ?? DEFAULT_AUTOFILL_CONFIG.closeToOpenText,
@@ -715,8 +715,7 @@
             <div class="autofill-setting-item">
               <label for="cfgApplyMode">적용 대상</label>
               <select id="cfgApplyMode" class="autofill-config-input" data-config-key="applyMode">
-                <option value="consult_only" ${cfg.applyMode === 'consult_only' ? 'selected' : ''}>개설 상태 '협의' 과목만</option>
-                <option value="all_by_count" ${cfg.applyMode === 'all_by_count' ? 'selected' : ''}>전체 과목 (기준 인원 적용)</option>
+                <option value="consult_only" selected>개설 상태 '협의' 과목만</option>
               </select>
             </div>
             <div class="autofill-setting-item">

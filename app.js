@@ -956,6 +956,7 @@
               <th>연번</th>
               <th>과목</th>
               <th>인원</th>
+              <th>개설 상태</th>
               <th>협의 의견</th>
               <th class="col-opinion">협의 내용</th>
             </tr>
@@ -971,7 +972,7 @@
       if (filtered.length === 0) {
         el.pvElectiveTablesWrap.innerHTML = buildElectiveTableShell(`
           <tr>
-            <td colspan="5" style="text-align:center; color:#64748b; padding: 18px;">
+            <td colspan="6" style="text-align:center; color:#64748b; padding: 18px;">
               엑셀 파일을 업로드하고 작성할 교과군을 선택해 주세요.
             </td>
           </tr>
@@ -995,6 +996,7 @@
                     <td>${idx + 1}</td>
                     <td class="col-subject-name">${escapeHtml(row.subjectName || '-')}</td>
                     <td>${escapeHtml(row.applicantCount || '-')}</td>
+                    <td>${escapeHtml(row.openStatus || '-')}</td>
                     <td>${escapeHtml(row.finalDecision || '')}</td>
                     <td class="col-opinion">${escapeHtml(row.opinion || '-')}</td>
                   </tr>
@@ -1237,7 +1239,7 @@
     const rows = Array.from(tbody.rows);
     let i = 0;
     while (i < rows.length) {
-      const cell = rows[i].cells[4];
+      const cell = rows[i].querySelector('.col-opinion');
       if (!cell) {
         i++;
         continue;
@@ -1249,14 +1251,14 @@
       }
       let span = 1;
       while (i + span < rows.length) {
-        const nextCell = rows[i + span].cells[4];
+        const nextCell = rows[i + span].querySelector('.col-opinion');
         if (!nextCell || nextCell.textContent.trim() !== text) break;
         span++;
       }
       if (span > 1) {
         cell.rowSpan = span;
         for (let k = 1; k < span; k++) {
-          const removeCell = rows[i + k].cells[4];
+          const removeCell = rows[i + k].querySelector('.col-opinion');
           if (removeCell) removeCell.remove();
         }
       }
@@ -2088,15 +2090,17 @@
       if (elective) {
         const writeElectiveHeader = () => {
           ws.mergeCells(curRow, 1, curRow, 2);
-          ws.mergeCells(curRow, 3, curRow, 8);
-          ws.mergeCells(curRow, 9, curRow, 10);
-          ws.mergeCells(curRow, 11, curRow, 13);
-          ws.mergeCells(curRow, 14, curRow, totalCols);
+          ws.mergeCells(curRow, 3, curRow, 7);
+          ws.mergeCells(curRow, 8, curRow, 9);
+          ws.mergeCells(curRow, 10, curRow, 12);
+          ws.mergeCells(curRow, 13, curRow, 15);
+          ws.mergeCells(curRow, 16, curRow, totalCols);
           ws.getCell(curRow, 1).value = '연번';
           ws.getCell(curRow, 3).value = '과목';
-          ws.getCell(curRow, 9).value = '인원';
-          ws.getCell(curRow, 11).value = '협의 의견';
-          ws.getCell(curRow, 14).value = '협의 내용';
+          ws.getCell(curRow, 8).value = '인원';
+          ws.getCell(curRow, 10).value = '개설 상태';
+          ws.getCell(curRow, 13).value = '협의 의견';
+          ws.getCell(curRow, 16).value = '협의 내용';
           applyRangeStyle(curRow, 1, curRow, totalCols, {
             font: { name: '맑은 고딕', size: 9, bold: true },
             fill: headerFill,
@@ -2145,32 +2149,34 @@
             const termStartRow = curRow;
             termGroup.rows.forEach((row, idx) => {
               ws.mergeCells(curRow, 1, curRow, 2);
-              ws.mergeCells(curRow, 3, curRow, 8);
-              ws.mergeCells(curRow, 9, curRow, 10);
-              ws.mergeCells(curRow, 11, curRow, 13);
-              ws.mergeCells(curRow, 14, curRow, totalCols);
+              ws.mergeCells(curRow, 3, curRow, 7);
+              ws.mergeCells(curRow, 8, curRow, 9);
+              ws.mergeCells(curRow, 10, curRow, 12);
+              ws.mergeCells(curRow, 13, curRow, 15);
+              ws.mergeCells(curRow, 16, curRow, totalCols);
               ws.getCell(curRow, 1).value = idx + 1;
               ws.getCell(curRow, 3).value = row.subjectName || '-';
-              ws.getCell(curRow, 9).value = row.applicantCount || '-';
-              ws.getCell(curRow, 11).value = row.finalDecision || '';
-              ws.getCell(curRow, 14).value = row.opinion || '-';
+              ws.getCell(curRow, 8).value = row.applicantCount || '-';
+              ws.getCell(curRow, 10).value = row.openStatus || '-';
+              ws.getCell(curRow, 13).value = row.finalDecision || '';
+              ws.getCell(curRow, 16).value = row.opinion || '-';
 
               applyRangeStyle(curRow, 1, curRow, totalCols, {
                 font: { name: '맑은 고딕', size: 9 },
                 border: thinBorder,
                 alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
               });
-              applyRangeStyle(curRow, 3, curRow, 8, {
+              applyRangeStyle(curRow, 3, curRow, 7, {
                 font: { name: '맑은 고딕', size: 9, bold: true },
                 border: thinBorder,
                 alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
               });
-              applyRangeStyle(curRow, 14, curRow, totalCols, {
+              applyRangeStyle(curRow, 16, curRow, totalCols, {
                 font: { name: '맑은 고딕', size: 9 },
                 border: thinBorder,
                 alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
               });
-              ws.getRow(curRow).height = Math.max(22, estimateLineCount(row.opinion, 24) * 15 + 6);
+              ws.getRow(curRow).height = Math.max(22, estimateLineCount(row.opinion, 20) * 15 + 6);
               curRow++;
             });
 
@@ -2192,12 +2198,12 @@
                 if (span > 1) {
                   const r1 = termStartRow + rIdx;
                   const r2 = r1 + span - 1;
-                  ws.unMergeCells(r1, 14, r1, totalCols);
+                  ws.unMergeCells(r1, 16, r1, totalCols);
                   for (let k = 1; k < span; k++) {
-                    ws.unMergeCells(r1 + k, 14, r1 + k, totalCols);
+                    ws.unMergeCells(r1 + k, 16, r1 + k, totalCols);
                   }
-                  ws.mergeCells(r1, 14, r2, totalCols);
-                  applyRangeStyle(r1, 14, r2, totalCols, {
+                  ws.mergeCells(r1, 16, r2, totalCols);
+                  applyRangeStyle(r1, 16, r2, totalCols, {
                     font: { name: '맑은 고딕', size: 9 },
                     border: thinBorder,
                     alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },

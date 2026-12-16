@@ -276,15 +276,12 @@
     a4Document: document.getElementById('a4Document'),
 
     // 컨트롤 버튼
-    btnSample: document.getElementById('btnSample'),
     btnReset: document.getElementById('btnReset'),
     btnExportJson: document.getElementById('btnExportJson'),
     inputImportJson: document.getElementById('inputImportJson'),
-    btnPreviewToggle: document.getElementById('btnPreviewToggle'),
-    btnExitPreview: document.getElementById('btnExitPreview'),
-    previewModeLabel: document.getElementById('previewModeLabel'),
     btnDownloadExcel: document.getElementById('btnDownloadExcel'),
     btnPrint: document.getElementById('btnPrint'),
+    previewModeLabel: document.getElementById('previewModeLabel'),
     a4SheetWrapper: document.getElementById('a4SheetWrapper'),
     zoomButtons: document.querySelectorAll('.btn-zoom'),
     toast: document.getElementById('toast'),
@@ -1305,24 +1302,6 @@
     });
   }
 
-  function togglePreviewMode(force) {
-    const isPreview =
-      typeof force === 'boolean' ? force : !document.body.classList.contains('preview-mode');
-    document.body.classList.toggle('preview-mode', isPreview);
-    el.btnExitPreview.classList.toggle('hidden', !isPreview);
-    el.previewModeLabel.textContent = isPreview
-      ? '인쇄 미리보기 모드 (A4 용지 기준)'
-      : '실시간 A4 공문서 미리보기';
-    el.btnPreviewToggle.innerHTML = isPreview
-      ? '<span class="icon">✏️</span> 편집 모드로'
-      : '<span class="icon">🔍</span> 인쇄 미리보기';
-    if (isPreview) {
-      applyZoom(1);
-    } else {
-      applyZoom(0.9);
-    }
-  }
-
   function refreshAutoTitle() {
     if (state.docType !== 'custom') {
       state.docTitle = buildDocTitle(state);
@@ -1789,22 +1768,9 @@
       });
     });
 
-    // 인쇄 미리보기 토글
-    el.btnPreviewToggle.addEventListener('click', () => togglePreviewMode());
-    el.btnExitPreview.addEventListener('click', () => togglePreviewMode(false));
-
     // 인쇄
     el.btnPrint.addEventListener('click', () => {
       window.print();
-    });
-
-    // 예시 불러오기
-    el.btnSample.addEventListener('click', () => {
-      state = createSampleState();
-      saveState();
-      syncInputsFromState();
-      renderPreview();
-      showToast('예시 협의록 데이터를 불러왔습니다.');
     });
 
     // 초기화

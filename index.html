@@ -26,9 +26,6 @@
     </div>
 
     <div class="header-actions">
-      <button type="button" id="btnSample" class="btn btn-ghost" title="예시 데이터 채우기">
-        예시 불러오기
-      </button>
       <button type="button" id="btnReset" class="btn btn-ghost" title="모든 입력 초기화">
         초기화
       </button>
@@ -41,14 +38,11 @@
         <input type="file" id="inputImportJson" accept=".json" hidden />
       </label>
       <div class="divider-v"></div>
-      <button type="button" id="btnPreviewToggle" class="btn btn-secondary">
-        <span class="icon">🔍</span> 인쇄 미리보기
+      <button type="button" id="btnPrint" class="btn btn-primary">
+        <span class="icon">🖨️</span> 인쇄하기
       </button>
       <button type="button" id="btnDownloadExcel" class="btn btn-success">
         <span class="icon">📊</span> 엑셀 다운로드
-      </button>
-      <button type="button" id="btnPrint" class="btn btn-primary">
-        <span class="icon">🖨️</span> 인쇄하기
       </button>
     </div>
   </header>
@@ -225,16 +219,13 @@
       <div class="preview-toolbar no-print">
         <div class="preview-status">
           <span class="dot-live"></span>
-          <span id="previewModeLabel">실시간 A4 공문서 미리보기</span>
+          <span id="previewModeLabel">실시간 미리보기</span>
         </div>
         <div class="zoom-controls">
           <button type="button" class="btn-zoom" data-zoom="0.65">65%</button>
           <button type="button" class="btn-zoom active" data-zoom="0.8">80%</button>
           <button type="button" class="btn-zoom" data-zoom="0.9">90%</button>
           <button type="button" class="btn-zoom" data-zoom="1">100%</button>
-          <button type="button" id="btnExitPreview" class="btn btn-sm btn-primary hidden">
-            편집으로 돌아가기
-          </button>
         </div>
       </div>
 

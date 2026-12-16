@@ -891,7 +891,8 @@
     const attendeeList = parseAttendees(state.attendees);
     el.attendeeCountBadge.textContent = `총 ${attendeeList.length}명`;
 
-    el.pvDocTitle.textContent = state.docTitle.trim() || '교과 협의록';
+    const rawTitle = state.docTitle.trim() || '교과 협의록';
+    el.pvDocTitle.textContent = rawTitle;
 
     // 결재란 렌더링
     const activeRoles = state.approvalRoles.map((r) => r.trim()).filter(Boolean);
@@ -915,6 +916,18 @@
     } else {
       el.pvApprovalTable.style.display = 'none';
       el.pvApprovalTable.innerHTML = '';
+    }
+
+    // 제목 2번째 줄이 길어져 3행 이상으로 줄바꿈되는 경우, 괄호 안 과목 부분 전체를 3번째 줄로 내림
+    const titleLines = rawTitle.split('\n');
+    if (titleLines.length === 2) {
+      const lineHeightPx = parseFloat(window.getComputedStyle(el.pvDocTitle).lineHeight);
+      if (lineHeightPx > 0 && el.pvDocTitle.offsetHeight > lineHeightPx * 2.5) {
+        const match = titleLines[1].match(/^(.+?)\s*(\([^)]+\))$/);
+        if (match) {
+          el.pvDocTitle.textContent = `${titleLines[0]}\n${match[1]}\n${match[2]}`;
+        }
+      }
     }
 
     // 협의 개요 표

@@ -2016,10 +2016,7 @@
     // JSON 저장 (지정된 폴더 -> showSaveFilePicker -> 기본 다운로드 순)
     el.btnExportJson.addEventListener('click', async () => {
       const jsonStr = JSON.stringify(state, null, 2);
-      const fileName = `${(state.docTitle || '협의록')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .replace(/[\\/:*?"<>|]/g, '_')}.json`;
+      const fileName = `${buildExportFileBaseName()}.json`;
 
       let dirHandle = await getSavedDirHandle();
       if (!dirHandle && window.showDirectoryPicker) {
@@ -2151,12 +2148,31 @@
     return lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
   }
 
+  function buildExportFileBaseName() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const ss = String(now.getSeconds()).padStart(2, '0');
+
+    let base = '';
+    if (state.docType === 'custom') {
+      base = (state.docTitle || '협의록').replace(/\s+/g, ' ').trim();
+    } else {
+      const parts = [];
+      if (state.schoolYear) parts.push(`${String(state.schoolYear).trim()}학년도`);
+      if (state.docType) parts.push(state.docType.trim());
+      base = parts.join(' ') || '협의록';
+    }
+    const safeBase = base.replace(/[\\/:*?"<>|]/g, '_');
+    return `${safeBase}_${y}${m}${d}_${hh}${mm}${ss}`;
+  }
+
   // ===== ExcelJS 기반 A4 공문서 .xlsx 생성 =====
   async function exportToExcel() {
-    const safeTitle = (state.docTitle || '교과_협의록')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/[\\/:*?"<>|]/g, '_');
+    const safeTitle = buildExportFileBaseName();
 
     if (!window.ExcelJS) {
       exportFallbackHtmlExcel(`${safeTitle}.xls`);

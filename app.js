@@ -1048,8 +1048,8 @@
     const pxPerMm = el.a4Document.offsetWidth / 210;
     if (!pxPerMm || isNaN(pxPerMm)) return;
 
-    // A4 세로 297mm - 상하 여백(12mm * 2) = 273mm
-    const maxContentHeight = 273 * pxPerMm;
+    // A4 세로 297mm - 상단(20mm) - 하단(12mm) = 265mm
+    const maxContentHeight = 265 * pxPerMm;
     const pages = [];
 
     const createSheet = () => {

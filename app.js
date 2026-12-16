@@ -1274,7 +1274,8 @@
     filtered.forEach((row) => {
       const status = String(row.openStatus || '').trim();
       if (cfg.applyMode === 'consult_only') {
-        if (status.includes('협의')) {
+        const hasOpinion = Boolean(String(row.opinion || '').trim());
+        if (status.includes('협의') && !hasOpinion) {
           if (!row.finalDecision) {
             row.finalDecision = '개설';
           }
@@ -1305,7 +1306,7 @@
     if (updatedCount === 0) {
       showToast(
         cfg.applyMode === 'consult_only'
-          ? '개설 상태가 "협의"인 과목이 없습니다.'
+          ? '자동 채우기할 빈 "협의" 상태 과목이 없습니다.'
           : '자동 채우기할 대상 과목이 없습니다.'
       );
       return;

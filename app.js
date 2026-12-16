@@ -584,7 +584,7 @@
     el.pvStandardAgendaTable.classList.toggle('hidden', elective);
     el.pvElectiveTablesWrap.classList.toggle('hidden', !elective);
     el.pvAgendaSectionTitle.textContent = elective
-      ? '▣ 선택과목 개설 논의 현황 및 협의 결과'
+      ? '▣ 선택과목 개설 및 폐강 협의 결과'
       : '▣ 협의 안건 및 내용';
   }
 
@@ -2388,7 +2388,7 @@
       // 3번 섹션
       ws.mergeCells(curRow, 1, curRow, totalCols);
       ws.getCell(curRow, 1).value = elective
-        ? '▣ 선택과목 개설 논의 현황 및 협의 결과'
+        ? '▣ 선택과목 개설 및 폐강 협의 결과'
         : '▣ 협의 안건 및 내용';
       ws.getCell(curRow, 1).font = { name: '맑은 고딕', size: 11, bold: true };
       ws.getRow(curRow).height = 22;

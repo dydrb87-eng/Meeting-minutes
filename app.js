@@ -389,7 +389,23 @@
     return withWeekday ? `${y}년 ${m}월 ${d}일 (${wd})` : `${y}년 ${m}월 ${d}일`;
   }
 
-  const SUBJECT_GROUP_ORDER = ['국어', '수학', '영어', '사회', '과학', '예술', '체육', '생활', '교양'];
+  const SUBJECT_GROUP_ORDER = [
+    '국어',
+    '수학',
+    '영어',
+    '사회',
+    '과학',
+    '예술',
+    '체육',
+    '한문',
+    '제2외국어',
+    '정보',
+    '기술',
+    '가정',
+    '기술·가정',
+    '생활',
+    '교양',
+  ];
 
   function getUniqueSubjectGroups() {
     const seen = new Set();

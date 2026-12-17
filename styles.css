@@ -179,6 +179,14 @@ body {
   color: #1d4ed8;
 }
 
+.btn-outline.drag-over {
+  background: #dbeafe;
+  border-style: dashed;
+  border-color: var(--primary);
+  color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--text-muted);
@@ -241,6 +249,19 @@ body {
   font-size: 14px;
   font-weight: 700;
   color: #1e293b;
+}
+
+.card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-guide-blue {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2563eb;
 }
 
 .form-grid {
@@ -481,6 +502,13 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.elective-upload-box.drag-over {
+  border-color: var(--primary);
+  background: #dbeafe;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
 .elective-upload-info strong {

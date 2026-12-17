@@ -41,7 +41,7 @@
       <button type="button" id="btnExportJson" class="btn btn-outline" title="작성 내용을 JSON 파일로 저장">
         저장(.json)
       </button>
-      <button type="button" id="btnImportJson" class="btn btn-outline" title="저장된 JSON 파일 불러오기">
+      <button type="button" id="btnImportJson" class="btn btn-outline" title="저장된 JSON 파일을 클릭하거나 드래그해서 불러오기">
         불러오기
       </button>
       <input type="file" id="inputImportJson" accept=".json" hidden />
@@ -64,6 +64,7 @@
         <section class="form-card">
           <div class="card-header">
             <h2>1. 문서 기본 정보 &amp; 결재란</h2>
+            <span class="card-guide-blue">기본 정보를 입력해 주세요</span>
           </div>
           <div class="doc-meta-row-1">
             <div class="form-group">
@@ -146,7 +147,10 @@
         <!-- 2. 협의 안건 및 내용 -->
         <section class="form-card">
           <div class="card-header">
-            <h2 id="agendaSectionHeading">2. 협의 안건 및 내용</h2>
+            <div class="card-title-group">
+              <h2 id="agendaSectionHeading">2. 협의 안건 및 내용</h2>
+              <span class="card-guide-blue">아래에서 교과군을 선택해 주세요</span>
+            </div>
             <div class="card-header-actions">
               <div class="mode-tabs" role="tablist" aria-label="협의 안건 작성 방식">
                 <button type="button" id="btnModeStandard" class="mode-tab-btn active" role="tab" aria-selected="true">일반 안건</button>
@@ -165,7 +169,7 @@
 
           <!-- 선택과목 개설 논의용 양식 -->
           <div id="electiveSectionWrap" class="elective-wrap hidden">
-            <div class="elective-upload-box">
+            <div class="elective-upload-box" id="electiveUploadBox">
               <div class="elective-upload-info">
                 <strong>과목별 개설·폐강 현황표 업로드</strong>
               </div>
@@ -176,7 +180,7 @@
                 </label>
               </div>
               <div id="electiveFileStatus" class="elective-file-status">
-                업로드된 파일이 없습니다.
+                업로드된 파일이 없습니다. (클릭 또는 파일 드래그)
               </div>
             </div>
 

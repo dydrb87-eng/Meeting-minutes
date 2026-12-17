@@ -267,6 +267,7 @@
 
     // 선택과목 개설 논의용 UI
     electiveSectionWrap: document.getElementById('electiveSectionWrap'),
+    electiveUploadBox: document.getElementById('electiveUploadBox'),
     inputElectiveExcel: document.getElementById('inputElectiveExcel'),
     electiveFileStatus: document.getElementById('electiveFileStatus'),
     subjectGroupFilterBox: document.getElementById('subjectGroupFilterBox'),
@@ -694,7 +695,7 @@
     if (state.electiveFileName && state.electiveRows.length > 0) {
       el.electiveFileStatus.textContent = `${state.electiveFileName} (총 ${state.electiveRows.length}개 과목)`;
     } else {
-      el.electiveFileStatus.textContent = '업로드된 파일이 없습니다.';
+      el.electiveFileStatus.textContent = '업로드된 파일이 없습니다. (클릭 또는 파일 드래그)';
     }
 
     const groups = getUniqueSubjectGroups();
@@ -808,6 +809,12 @@
               <label for="cfgCloseToOpenText">'폐강 예정' → '개설' 선택 시 문구</label>
               <input type="text" id="cfgCloseToOpenText" class="autofill-config-input" data-config-key="closeToOpenText" value="${escapeHtml(cfg.closeToOpenText)}" />
             </div>
+            <div class="autofill-setting-item autofill-setting-full">
+              <label class="checkbox-inline" for="cfgMergeSameOpinion">
+                <input type="checkbox" id="cfgMergeSameOpinion" ${state.mergeSameOpinion ? 'checked' : ''} />
+                <span>🔗 동일 내용 병합 (연속된 동일 협의 내용 셀 병합)</span>
+              </label>
+            </div>
           </div>
         </div>
       `
@@ -816,9 +823,6 @@
       <div class="elective-autofill-bar">
         <span class="autofill-hint" id="autoFillHintText">${escapeHtml(getAutoFillHintText(cfg))}</span>
         <div class="autofill-actions">
-          <button type="button" id="btnMergeSameOpinion" class="btn btn-sm ${state.mergeSameOpinion ? 'btn-primary' : 'btn-outline'}" title="연속된 동일 협의 내용 셀 병합">
-            🔗 동일 내용 병합${state.mergeSameOpinion ? ' ✓' : ''}
-          </button>
           <button type="button" id="btnAutoFillOpinion" class="btn btn-sm btn-outline">
             ✨ 협의 내용 자동 채우기
           </button>
@@ -1769,19 +1773,6 @@
 
     // 선택과목 개설 확정/의견 입력 & 자동 채우기 & 설정
     el.electiveRowsEditor.addEventListener('click', (e) => {
-      if (e.target.closest('#btnMergeSameOpinion')) {
-        state.mergeSameOpinion = !state.mergeSameOpinion;
-        saveUserSettings();
-        saveState();
-        renderElectiveEditor();
-        renderPreview();
-        showToast(
-          state.mergeSameOpinion
-            ? '동일 협의 내용 셀 병합을 적용했습니다.'
-            : '동일 협의 내용 셀 병합을 해제했습니다.'
-        );
-        return;
-      }
       if (e.target.closest('#btnAutoFillOpinion')) {
         autoFillElectiveOpinions();
         return;
@@ -1798,14 +1789,28 @@
       }
       if (e.target.closest('#btnResetAutoFillConfig')) {
         state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
+        state.mergeSameOpinion = false;
         saveUserSettings();
         saveState();
         renderElectiveEditor();
+        renderPreview();
         showToast('자동 채우기 설정을 기본값으로 복원했습니다.');
       }
     });
 
     el.electiveRowsEditor.addEventListener('change', (e) => {
+      if (e.target.id === 'cfgMergeSameOpinion') {
+        state.mergeSameOpinion = e.target.checked;
+        saveUserSettings();
+        saveState();
+        renderPreview();
+        showToast(
+          state.mergeSameOpinion
+            ? '동일 협의 내용 셀 병합을 적용했습니다.'
+            : '동일 협의 내용 셀 병합을 해제했습니다.'
+        );
+        return;
+      }
       if (e.target.classList.contains('autofill-config-input')) {
         const key = e.target.dataset.configKey;
         if (!state.autoFillConfig) state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
@@ -2121,10 +2126,75 @@
     el.inputImportJson.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      importJsonFile(file);
+      e.target.value = '';
+    });
+
+    function importJsonFile(file) {
+      if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
+        showToast('JSON(.json) 파일만 불러올 수 있습니다.');
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => applyImportedJsonText(reader.result);
       reader.readAsText(file, 'utf-8');
-      e.target.value = '';
+    }
+
+    function setupDropTarget(targetEl, onDropFile) {
+      if (!targetEl) return;
+      let dragDepth = 0;
+      targetEl.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepth++;
+        targetEl.classList.add('drag-over');
+      });
+      targetEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        targetEl.classList.add('drag-over');
+      });
+      targetEl.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) targetEl.classList.remove('drag-over');
+      });
+      targetEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepth = 0;
+        targetEl.classList.remove('drag-over');
+        const file = e.dataTransfer?.files?.[0];
+        if (file) onDropFile(file);
+      });
+    }
+
+    setupDropTarget(el.btnImportJson, importJsonFile);
+    setupDropTarget(el.electiveUploadBox, (file) => {
+      const lower = file.name.toLowerCase();
+      if (!/\.(xlsx|xls|csv)$/.test(lower)) {
+        showToast('엑셀(.xlsx, .xls, .csv) 파일만 업로드할 수 있습니다.');
+        return;
+      }
+      handleElectiveExcelUpload(file);
+    });
+
+    // 화면 전체 드래그 앤 드롭 폴백 (실수로 다른 곳에 놓아도 파일 열림 방지 및 자동 처리)
+    document.addEventListener('dragover', (e) => {
+      e.preventDefault();
+    });
+    document.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.json')) {
+        importJsonFile(file);
+      } else if (/\.(xlsx|xls|csv)$/.test(lower)) {
+        handleElectiveExcelUpload(file);
+      }
     });
 
     // 엑셀 다운로드

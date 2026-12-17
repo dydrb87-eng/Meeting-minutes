@@ -435,7 +435,7 @@
   function buildStateForDocType(docType, savedDraft, userSettings) {
     const base = createDefaultState(docType);
     const parsed = savedDraft && typeof savedDraft === 'object' ? savedDraft : {};
-    return {
+    const merged = {
       ...base,
       ...userSettings,
       ...parsed,
@@ -455,6 +455,24 @@
         ...(parsed.autoFillConfig || {}),
       },
     };
+    if (docType === '학교교육과정위원회 회의록') {
+      const list = merged.committeeDialogues;
+      const isEmptySingle =
+        !Array.isArray(list) ||
+        list.length === 0 ||
+        (list.length === 1 && !String(list[0]?.content || '').trim());
+      if (isEmptySingle) {
+        merged.committeeDialogues = [
+          {
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+            speaker: '교무부장',
+            content: buildCommitteeOpeningText(merged),
+            isAutoOpening: true,
+          },
+        ];
+      }
+    }
+    return merged;
   }
 
   function loadUserSettings() {

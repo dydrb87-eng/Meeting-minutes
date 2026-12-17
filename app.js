@@ -892,20 +892,17 @@
     }
     if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
     const checkedMembers = getSelectedCommitteeMembers();
+    const baseOptions = [...checkedMembers];
+    if (!baseOptions.includes('모두')) baseOptions.push('모두');
 
     el.committeeDialogueList.innerHTML = state.committeeDialogues
       .map((item, idx) => {
-        let speakerOptions = checkedMembers;
-        if (checkedMembers.length === 0) {
-          speakerOptions = item.speaker ? [item.speaker] : [''];
-        } else if (item.speaker && !checkedMembers.includes(item.speaker)) {
-          speakerOptions = [item.speaker, ...checkedMembers];
+        let speakerOptions = baseOptions;
+        if (item.speaker && !speakerOptions.includes(item.speaker)) {
+          speakerOptions = [item.speaker, ...speakerOptions];
         }
         const optionsHtml = speakerOptions
-          .map((m) => {
-            const label = m || '참석자를 먼저 선택하세요';
-            return `<option value="${escapeHtml(m)}" ${m === item.speaker ? 'selected' : ''}>${escapeHtml(label)}</option>`;
-          })
+          .map((m) => `<option value="${escapeHtml(m)}" ${m === item.speaker ? 'selected' : ''}>${escapeHtml(m)}</option>`)
           .join('');
         return `
           <div class="dialogue-row-card" data-idx="${idx}">
@@ -2207,7 +2204,7 @@
       const checkedMembers = getSelectedCommitteeMembers();
       state.committeeDialogues.push({
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        speaker: checkedMembers[0] || '',
+        speaker: checkedMembers[0] || '모두',
         content: '',
       });
       saveState();

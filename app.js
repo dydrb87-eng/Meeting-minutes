@@ -1346,28 +1346,22 @@
         }
       }
     } else if (isCommitteeDocType()) {
-      const topicText = (state.committeeAgendaTopic || '').trim();
-      const topicHtml = topicText
-        ? `<div class="pv-dialogue-agenda"><strong>[안건]</strong> ${escapeHtml(topicText)}</div>`
-        : '';
       const dialogues = Array.isArray(state.committeeDialogues) ? state.committeeDialogues : [];
       if (dialogues.length === 0) {
         el.pvCommitteeDialogueBox.innerHTML =
-          topicHtml + '<p style="margin:0; color:#64748b; text-align:center;">등록된 회의 내용이 없습니다.</p>';
+          '<p style="margin:0; color:#64748b; text-align:center;">등록된 회의 내용이 없습니다.</p>';
       } else {
-        el.pvCommitteeDialogueBox.innerHTML =
-          topicHtml +
-          dialogues
-            .map(
-              (item) => `
+        el.pvCommitteeDialogueBox.innerHTML = dialogues
+          .map(
+            (item) => `
             <div class="pv-dialogue-row">
               <span class="pv-dialogue-speaker">${escapeHtml(item.speaker || '발언자')}</span>
               <span class="pv-dialogue-sep">:</span>
               <span class="pv-dialogue-text">${escapeHtml(item.content || '-')}</span>
             </div>
           `
-            )
-            .join('');
+          )
+          .join('');
       }
     } else {
       if (state.agendas.length === 0) {

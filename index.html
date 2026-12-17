@@ -15,11 +15,11 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
-  <link rel="stylesheet" href="styles.css?v=202612170920" />
+  <link rel="stylesheet" href="styles.css?v=202612171005" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="app.js?v=202612170920" defer></script>
+  <script src="app.js?v=202612171005" defer></script>
 </head>
 <body>
   <!-- 상단 툴바 (인쇄 시 숨김) -->
@@ -27,7 +27,7 @@
     <div class="header-left">
       <div class="header-title-wrap">
         <h1 class="app-main-title">상지대관령고등학교 교과협의록 작성 프로그램</h1>
-        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_09:20)</span></p>
+        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_10:05)</span></p>
       </div>
     </div>
 
@@ -236,8 +236,8 @@
             <span class="font-select-label">글씨체</span>
             <select id="docFontSelect" class="font-select" aria-label="문서 글씨체 선택">
               <optgroup label="고딕 (산세리프)">
-                <option value="malgun">맑은 고딕 (기본)</option>
-                <option value="pretendard">프리텐다드 (Pretendard)</option>
+                <option value="pretendard" selected>프리텐다드 (기본)</option>
+                <option value="malgun">맑은 고딕</option>
                 <option value="noto-sans">본고딕 (Noto Sans KR)</option>
                 <option value="ibm-plex">IBM Plex Sans KR</option>
                 <option value="gothic-a1">고딕 A1 (Gothic A1)</option>

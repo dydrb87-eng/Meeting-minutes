@@ -107,7 +107,7 @@
       electiveFilters: { grade: '', semester: '', openStatus: '' },
       autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
       mergeSameOpinion: false,
-      docFont: 'malgun',
+      docFont: 'pretendard',
     };
     initial.docTitle = buildDocTitle(initial);
     return initial;
@@ -237,7 +237,7 @@
       electiveFilters: { grade: '', semester: '', openStatus: '' },
       autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
       mergeSameOpinion: false,
-      docFont: 'malgun',
+      docFont: 'pretendard',
     };
     sample.docTitle = buildDocTitle(sample);
     return sample;
@@ -329,7 +329,7 @@
         approvalRoles: state.approvalRoles,
         showApproval: state.showApproval,
         mergeSameOpinion: Boolean(state.mergeSameOpinion),
-        docFont: state.docFont || 'malgun',
+        docFont: state.docFont || 'pretendard',
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
@@ -602,7 +602,7 @@
     el.meetingDate.value = state.meetingDate || '';
     el.location.value = state.location || '';
     el.attendees.value = state.attendees || '';
-    applyDocFont(state.docFont || 'malgun');
+    applyDocFont(state.docFont || 'pretendard');
 
     updateElectiveModeUI();
     renderAgendaEditor();
@@ -1402,7 +1402,7 @@
   }
 
   function applyDocFont(fontKey) {
-    const key = DOC_FONT_MAP[fontKey] ? fontKey : 'malgun';
+    const key = DOC_FONT_MAP[fontKey] ? fontKey : 'pretendard';
     document.documentElement.style.setProperty('--doc-font-family', DOC_FONT_MAP[key]);
     if (el.docFontSelect) {
       el.docFontSelect.value = key;

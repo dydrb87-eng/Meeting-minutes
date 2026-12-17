@@ -476,6 +476,37 @@ body {
   background: #f8fafc;
 }
 
+.dialogue-row-card.dialogue-fixed-opening {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.dialogue-fixed-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e3a8a;
+  padding: 5px 4px;
+}
+
+.dialogue-fixed-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.dialogue-fixed-text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #1e293b;
+  padding: 4px 2px;
+}
+
 .dialogue-speaker-select {
   padding: 6px 8px;
   font-size: 12px;

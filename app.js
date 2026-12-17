@@ -34,6 +34,13 @@
 
   const buildDocTitle = (s) => {
     if (s.docType === 'custom') return s.docTitle || '';
+    if (s.docType === '학교교육과정위원회 회의록') {
+      const roundNum = String(s.meetingRound || '1').trim();
+      const line1 = [s.schoolYear ? `${s.schoolYear}학년도` : '', roundNum ? `제${roundNum}회` : '']
+        .filter(Boolean)
+        .join(' ');
+      return [line1, '학교교육과정 위원회 회의록'].filter(Boolean).join('\n');
+    }
     const termParts = [];
     if (s.schoolYear) termParts.push(`${s.schoolYear}학년도`);
     if (s.semester) termParts.push(`${s.semester}학기`);
@@ -108,7 +115,8 @@
       appProgramTitle: '상지대관령고등학교 교과협의록 작성 프로그램',
       showApproval: true,
       approvalRoleOptions: [...DEFAULT_APPROVAL_ROLE_OPTIONS],
-      approvalRoles: ['담당', '부장', '교감', ''],
+      approvalRoles: ['담당', '부장', '교감', '교장'],
+      meetingRound: '1',
       meetingDate: today,
       location: '교무실',
       attendees: isElective ? '임현희, 송용규' : '',
@@ -245,7 +253,8 @@
       appProgramTitle: '상지대관령고등학교 교과협의록 작성 프로그램',
       showApproval: true,
       approvalRoleOptions: [...DEFAULT_APPROVAL_ROLE_OPTIONS],
-      approvalRoles: ['담당', '부장', '교감', ''],
+      approvalRoles: ['담당', '부장', '교감', '교장'],
+      meetingRound: '1',
       meetingDate: today,
       location: '교무실',
       attendees: '임현희, 송용규',
@@ -277,7 +286,10 @@
   const el = {
     docType: document.getElementById('docType'),
     schoolYear: document.getElementById('schoolYear'),
+    semesterGroup: document.getElementById('semesterGroup'),
     semester: document.getElementById('semester'),
+    meetingRoundGroup: document.getElementById('meetingRoundGroup'),
+    meetingRound: document.getElementById('meetingRound'),
     showApproval: document.getElementById('showApproval'),
     approvalRolesGroup: document.getElementById('approvalRolesGroup'),
     btnEditApprovalRoles: document.getElementById('btnEditApprovalRoles'),
@@ -732,6 +744,8 @@
       : '▣ 협의 안건 및 내용';
 
     const committee = isCommitteeDocType();
+    if (el.semesterGroup) el.semesterGroup.classList.toggle('hidden', committee);
+    if (el.meetingRoundGroup) el.meetingRoundGroup.classList.toggle('hidden', !committee);
     if (el.standardAttendeesWrap) el.standardAttendeesWrap.classList.toggle('hidden', committee);
     if (el.committeeAttendeesWrap) el.committeeAttendeesWrap.classList.toggle('hidden', !committee);
     if (el.committeeDialogueWrap) el.committeeDialogueWrap.classList.toggle('hidden', !committee);
@@ -892,6 +906,7 @@
     el.docType.value = state.docType || 'custom';
     el.schoolYear.value = state.schoolYear || '';
     el.semester.value = state.semester || '1';
+    if (el.meetingRound) el.meetingRound.value = state.meetingRound || '1';
     el.showApproval.checked = Boolean(state.showApproval);
     el.approvalRolesGroup.style.display = state.showApproval ? 'block' : 'none';
     renderApprovalRolesEditor();
@@ -1953,8 +1968,9 @@
       renderPreview();
     });
 
-    ['schoolYear', 'semester'].forEach((key) => {
-      const eventName = key === 'semester' ? 'change' : 'input';
+    ['schoolYear', 'semester', 'meetingRound'].forEach((key) => {
+      if (!el[key]) return;
+      const eventName = key === 'semester' || key === 'meetingRound' ? 'change' : 'input';
       el[key].addEventListener(eventName, (e) => {
         state[key] = e.target.value;
         refreshAutoTitle();
@@ -2281,7 +2297,7 @@
 
     el.btnResetApprovalRoles?.addEventListener('click', () => {
       state.approvalRoleOptions = [...DEFAULT_APPROVAL_ROLE_OPTIONS];
-      state.approvalRoles = ['담당', '부장', '교감'];
+      state.approvalRoles = ['담당', '부장', '교감', '교장'];
       saveUserSettings();
       saveState();
       renderApprovalRolesEditor();

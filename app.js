@@ -129,7 +129,8 @@
               {
                 id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
                 speaker: '교무부장',
-                content: '',
+                content: `지금부터 제1회 학교교육과정위원회 회의를 시작하겠습니다. 안건은 '안건명'입니다.`,
+                isAutoOpening: true,
               },
             ]
           : [],
@@ -867,6 +868,16 @@
     }
   }
 
+  function syncAutoOpeningDialogue() {
+    if (!isCommitteeDocType() || !Array.isArray(state.committeeDialogues)) return;
+    const first = state.committeeDialogues[0];
+    if (first && first.isAutoOpening) {
+      first.content = buildCommitteeOpeningText();
+      const firstTextarea = el.committeeDialogueList?.querySelector('.dialogue-content-input[data-idx="0"]');
+      if (firstTextarea) firstTextarea.value = first.content;
+    }
+  }
+
   function renderCommitteeDialogueEditor() {
     if (!el.committeeDialogueList || !isCommitteeDocType()) return;
     if (el.committeeAgendaTopic) {
@@ -875,17 +886,7 @@
     if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
     const members = getCommitteeMembersList();
 
-    const fixedOpeningHtml = `
-      <div class="dialogue-row-card dialogue-fixed-opening">
-        <div class="dialogue-fixed-speaker">
-          <span>교무부장</span>
-          <span class="dialogue-fixed-badge">고정</span>
-        </div>
-        <div class="dialogue-fixed-text" id="committeeFixedOpeningPreview">${escapeHtml(buildCommitteeOpeningText())}</div>
-      </div>
-    `;
-
-    const rowsHtml = state.committeeDialogues
+    el.committeeDialogueList.innerHTML = state.committeeDialogues
       .map((item, idx) => {
         const speakerOptions = members.includes(item.speaker) || !item.speaker
           ? members
@@ -916,8 +917,6 @@
         `;
       })
       .join('');
-
-    el.committeeDialogueList.innerHTML = fixedOpeningHtml + rowsHtml;
   }
 
   function syncInputsFromState() {
@@ -1460,22 +1459,23 @@
         }
       }
     } else if (isCommitteeDocType()) {
-      const openingRow = { speaker: '교무부장', content: buildCommitteeOpeningText() };
-      const dialogues = [
-        openingRow,
-        ...(Array.isArray(state.committeeDialogues) ? state.committeeDialogues : []),
-      ];
-      el.pvCommitteeDialogueBox.innerHTML = dialogues
-        .map(
-          (item) => `
+      const dialogues = Array.isArray(state.committeeDialogues) ? state.committeeDialogues : [];
+      if (dialogues.length === 0) {
+        el.pvCommitteeDialogueBox.innerHTML =
+          '<p style="margin:0; color:#64748b; text-align:center;">등록된 회의 내용이 없습니다.</p>';
+      } else {
+        el.pvCommitteeDialogueBox.innerHTML = dialogues
+          .map(
+            (item) => `
           <div class="pv-dialogue-row">
             <span class="pv-dialogue-speaker">${escapeHtml(item.speaker || '발언자')}</span>
             <span class="pv-dialogue-sep">:</span>
             <span class="pv-dialogue-text">${escapeHtml(item.content || '-')}</span>
           </div>
         `
-        )
-        .join('');
+          )
+          .join('');
+      }
     } else {
       if (state.agendas.length === 0) {
         el.pvAgendaBody.innerHTML = `
@@ -1990,8 +1990,7 @@
         state[key] = e.target.value;
         refreshAutoTitle();
         if (key === 'meetingRound' && isCommitteeDocType()) {
-          const fixedEl = document.getElementById('committeeFixedOpeningPreview');
-          if (fixedEl) fixedEl.textContent = buildCommitteeOpeningText();
+          syncAutoOpeningDialogue();
         }
         saveState();
         renderPreview();
@@ -2106,8 +2105,7 @@
     // 위원회 회의록 대화식 안건/내용 입력
     el.committeeAgendaTopic?.addEventListener('input', (e) => {
       state.committeeAgendaTopic = e.target.value;
-      const fixedEl = document.getElementById('committeeFixedOpeningPreview');
-      if (fixedEl) fixedEl.textContent = buildCommitteeOpeningText();
+      syncAutoOpeningDialogue();
       saveState();
       renderPreview();
     });
@@ -2140,6 +2138,7 @@
       const idx = Number(e.target.dataset.idx);
       if (state.committeeDialogues?.[idx]) {
         state.committeeDialogues[idx].content = e.target.value;
+        state.committeeDialogues[idx].isAutoOpening = false;
         saveState();
         renderPreview();
       }
@@ -2219,8 +2218,7 @@
     // 위원회 회의록 대화식 안건/내용 입력
     el.committeeAgendaTopic?.addEventListener('input', (e) => {
       state.committeeAgendaTopic = e.target.value;
-      const fixedEl = document.getElementById('committeeFixedOpeningPreview');
-      if (fixedEl) fixedEl.textContent = buildCommitteeOpeningText();
+      syncAutoOpeningDialogue();
       saveState();
       renderPreview();
     });
@@ -2253,6 +2251,7 @@
       const idx = Number(e.target.dataset.idx);
       if (state.committeeDialogues?.[idx]) {
         state.committeeDialogues[idx].content = e.target.value;
+        state.committeeDialogues[idx].isAutoOpening = false;
         saveState();
         renderPreview();
       }
@@ -3342,10 +3341,10 @@
           });
         }
       } else if (isCommitteeDocType()) {
-        const dialogues = [
-          { speaker: '교무부장', content: buildCommitteeOpeningText() },
-          ...(Array.isArray(state.committeeDialogues) ? state.committeeDialogues : []),
-        ];
+        const dialogues =
+          Array.isArray(state.committeeDialogues) && state.committeeDialogues.length > 0
+            ? state.committeeDialogues
+            : [{ speaker: '-', content: '등록된 회의 내용이 없습니다.' }];
 
         dialogues.forEach((item) => {
           ws.mergeCells(curRow, 1, curRow, 4);

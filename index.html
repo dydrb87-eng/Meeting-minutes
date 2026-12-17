@@ -15,11 +15,11 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
-  <link rel="stylesheet" href="styles.css?v=202612172000" />
+  <link rel="stylesheet" href="styles.css?v=202612172002" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="app.js?v=202612172000" defer></script>
+  <script src="app.js?v=202612172002" defer></script>
 </head>
 <body>
   <!-- 상단 툴바 (인쇄 시 숨김) -->
@@ -27,7 +27,7 @@
     <div class="header-left">
       <div class="header-title-wrap">
         <h1 class="app-main-title">상지대관령고등학교 교과협의록 작성 프로그램</h1>
-        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_20:00)</span></p>
+        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_20:02)</span></p>
       </div>
     </div>
 
@@ -81,19 +81,29 @@
             </div>
             <div class="approval-config">
               <div class="approval-config-head">
-                <label>결재란 구성</label>
-                <label class="checkbox-inline">
-                  <input type="checkbox" id="showApproval" checked />
-                  결재란 표시
-                </label>
+                <div class="approval-head-left">
+                  <label>결재란 구성</label>
+                  <label class="checkbox-inline">
+                    <input type="checkbox" id="showApproval" checked />
+                    표시
+                  </label>
+                </div>
+                <button type="button" id="btnEditApprovalRoles" class="btn-icon-pencil" title="결재란 직위 편집" aria-label="결재란 직위 편집">✏️</button>
               </div>
-              <div class="approval-roles" id="approvalRolesGroup">
-                <input type="text" class="role-input" data-role-idx="0" value="담당" placeholder="담당" />
-                <input type="text" class="role-input" data-role-idx="1" value="부장" placeholder="부장" />
-                <input type="text" class="role-input" data-role-idx="2" value="교감" placeholder="교감" />
-                <input type="text" class="role-input" data-role-idx="3" value="" placeholder="교장" />
+              <div id="approvalRolesGroup">
+                <div id="approvalRoleCheckboxes" class="subject-checkbox-grid">
+                  <!-- JS에서 동적 생성 -->
+                </div>
+                <div id="approvalEditBox" class="committee-edit-box hidden">
+                  <div id="approvalEditList" class="committee-edit-list"></div>
+                  <div class="committee-add-row">
+                    <input type="text" id="inputNewApprovalRole" placeholder="새 직위 입력" />
+                    <button type="button" id="btnAddApprovalRole" class="btn btn-sm btn-primary">+ 추가</button>
+                    <button type="button" id="btnResetApprovalRoles" class="btn btn-sm btn-outline">기본</button>
+                    <button type="button" id="btnDoneApprovalEdit" class="btn btn-sm btn-secondary">완료</button>
+                  </div>
+                </div>
               </div>
-              <p class="help-text">비워둔 직위 칸은 결재란에서 자동으로 제외됩니다.</p>
             </div>
           </div>
 
@@ -146,12 +156,12 @@
               <div id="committeeAttendeesWrap" class="committee-attendees-wrap hidden">
                 <div class="attendees-label-row">
                   <span class="committee-label-title">
-                    참석자 선택
+                    참석자
                     <span id="committeeCountBadge" class="badge">총 0명</span>
                   </span>
                   <div class="committee-actions">
                     <button type="button" id="btnToggleAllCommittee" class="btn-link">전체 선택/해제</button>
-                    <button type="button" id="btnEditCommitteeMembers" class="btn-link">✏️ 편집</button>
+                    <button type="button" id="btnEditCommitteeMembers" class="btn-icon-pencil" title="참석자 목록 편집" aria-label="참석자 목록 편집">✏️</button>
                   </div>
                 </div>
                 <div id="committeeMemberCheckboxes" class="subject-checkbox-grid">

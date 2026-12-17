@@ -76,6 +76,8 @@
     hahmlet: "'Hahmlet', 'Nanum Myeongjo', serif",
   };
 
+  const DEFAULT_APPROVAL_ROLE_OPTIONS = ['담당', '부장', '교감', '교장'];
+
   const DEFAULT_COMMITTEE_MEMBERS = [
     '교장',
     '교감',
@@ -90,6 +92,7 @@
 
   let autoFillSettingsOpen = false;
   let committeeEditMode = false;
+  let approvalEditMode = false;
   let draftStore = { activeDocType: '선택과목 개설 논의 협의록', drafts: {} };
 
   const createDefaultState = (docType = '선택과목 개설 논의 협의록') => {
@@ -104,6 +107,7 @@
       docTitle: '',
       appProgramTitle: '상지대관령고등학교 교과협의록 작성 프로그램',
       showApproval: true,
+      approvalRoleOptions: [...DEFAULT_APPROVAL_ROLE_OPTIONS],
       approvalRoles: ['담당', '부장', '교감', ''],
       meetingDate: today,
       location: '교무실',
@@ -240,6 +244,7 @@
       docTitle: '',
       appProgramTitle: '상지대관령고등학교 교과협의록 작성 프로그램',
       showApproval: true,
+      approvalRoleOptions: [...DEFAULT_APPROVAL_ROLE_OPTIONS],
       approvalRoles: ['담당', '부장', '교감', ''],
       meetingDate: today,
       location: '교무실',
@@ -275,7 +280,14 @@
     semester: document.getElementById('semester'),
     showApproval: document.getElementById('showApproval'),
     approvalRolesGroup: document.getElementById('approvalRolesGroup'),
-    roleInputs: document.querySelectorAll('.role-input'),
+    btnEditApprovalRoles: document.getElementById('btnEditApprovalRoles'),
+    approvalRoleCheckboxes: document.getElementById('approvalRoleCheckboxes'),
+    approvalEditBox: document.getElementById('approvalEditBox'),
+    approvalEditList: document.getElementById('approvalEditList'),
+    inputNewApprovalRole: document.getElementById('inputNewApprovalRole'),
+    btnAddApprovalRole: document.getElementById('btnAddApprovalRole'),
+    btnResetApprovalRoles: document.getElementById('btnResetApprovalRoles'),
+    btnDoneApprovalEdit: document.getElementById('btnDoneApprovalEdit'),
     meetingDate: document.getElementById('meetingDate'),
     location: document.getElementById('location'),
     attendees: document.getElementById('attendees'),
@@ -397,6 +409,15 @@
       ...userSettings,
       ...parsed,
       docType,
+      // 결재란 구성은 모든 협의록 구분에 공통 적용
+      showApproval:
+        userSettings.showApproval !== undefined ? userSettings.showApproval : base.showApproval,
+      approvalRoleOptions:
+        Array.isArray(userSettings.approvalRoleOptions) && userSettings.approvalRoleOptions.length > 0
+          ? userSettings.approvalRoleOptions
+          : base.approvalRoleOptions,
+      approvalRoles:
+        Array.isArray(userSettings.approvalRoles) ? userSettings.approvalRoles : base.approvalRoles,
       autoFillConfig: {
         ...DEFAULT_AUTOFILL_CONFIG,
         ...(userSettings.autoFillConfig || {}),
@@ -420,6 +441,9 @@
       const settings = {
         autoFillConfig: state.autoFillConfig || { ...DEFAULT_AUTOFILL_CONFIG },
         approvalRoles: state.approvalRoles,
+        approvalRoleOptions: Array.isArray(state.approvalRoleOptions) && state.approvalRoleOptions.length > 0
+          ? state.approvalRoleOptions
+          : [...DEFAULT_APPROVAL_ROLE_OPTIONS],
         showApproval: state.showApproval,
         mergeSameOpinion: Boolean(state.mergeSameOpinion),
         docFont: state.docFont || 'pretendard',
@@ -464,6 +488,7 @@
     state = buildStateForDocType(nextDocType, existing, userSettings);
     autoFillSettingsOpen = false;
     committeeEditMode = false;
+    approvalEditMode = false;
     saveState();
 
     syncInputsFromState();
@@ -705,6 +730,53 @@
     }
   }
 
+  function getApprovalRoleOptionsList() {
+    return Array.isArray(state.approvalRoleOptions) && state.approvalRoleOptions.length > 0
+      ? state.approvalRoleOptions
+      : [...DEFAULT_APPROVAL_ROLE_OPTIONS];
+  }
+
+  function renderApprovalRolesEditor() {
+    if (!el.approvalRolesGroup) return;
+    const options = getApprovalRoleOptionsList();
+    state.approvalRoleOptions = options;
+    const selectedSet = new Set((state.approvalRoles || []).map((r) => String(r || '').trim()).filter(Boolean));
+
+    if (el.btnEditApprovalRoles) {
+      el.btnEditApprovalRoles.classList.toggle('active', approvalEditMode);
+      el.btnEditApprovalRoles.textContent = approvalEditMode ? '✓' : '✏️';
+    }
+    if (el.approvalRoleCheckboxes) {
+      el.approvalRoleCheckboxes.classList.toggle('hidden', approvalEditMode);
+      el.approvalRoleCheckboxes.innerHTML = options
+        .map((role) => {
+          const checked = selectedSet.has(role);
+          return `
+            <label class="subject-chip ${checked ? 'checked' : ''}">
+              <input type="checkbox" class="approval-role-checkbox" value="${escapeHtml(role)}" ${checked ? 'checked' : ''} />
+              <span>${escapeHtml(role)}</span>
+            </label>
+          `;
+        })
+        .join('');
+    }
+    if (el.approvalEditBox) {
+      el.approvalEditBox.classList.toggle('hidden', !approvalEditMode);
+    }
+    if (el.approvalEditList && approvalEditMode) {
+      el.approvalEditList.innerHTML = options
+        .map(
+          (role, idx) => `
+          <div class="committee-edit-item">
+            <input type="text" class="approval-edit-input" data-idx="${idx}" value="${escapeHtml(role)}" />
+            <button type="button" class="btn-icon delete approval-delete-btn" data-idx="${idx}" title="삭제">✕</button>
+          </div>
+        `
+        )
+        .join('');
+    }
+  }
+
   function getCommitteeMembersList() {
     return Array.isArray(state.committeeMembers) && state.committeeMembers.length > 0
       ? state.committeeMembers
@@ -729,7 +801,8 @@
     syncCommitteeAttendeesString();
 
     if (el.btnEditCommitteeMembers) {
-      el.btnEditCommitteeMembers.textContent = committeeEditMode ? '✓ 완료' : '✏️ 편집';
+      el.btnEditCommitteeMembers.classList.toggle('active', committeeEditMode);
+      el.btnEditCommitteeMembers.textContent = committeeEditMode ? '✓' : '✏️';
     }
     if (el.committeeMemberCheckboxes) {
       el.committeeMemberCheckboxes.classList.toggle('hidden', committeeEditMode);
@@ -808,10 +881,8 @@
     el.schoolYear.value = state.schoolYear || '';
     el.semester.value = state.semester || '1';
     el.showApproval.checked = Boolean(state.showApproval);
-    el.approvalRolesGroup.style.display = state.showApproval ? 'grid' : 'none';
-    el.roleInputs.forEach((input, idx) => {
-      input.value = state.approvalRoles[idx] ?? '';
-    });
+    el.approvalRolesGroup.style.display = state.showApproval ? 'block' : 'none';
+    renderApprovalRolesEditor();
 
     el.meetingDate.value = state.meetingDate || '';
     el.location.value = state.location || '';
@@ -2165,20 +2236,99 @@
 
     el.showApproval.addEventListener('change', (e) => {
       state.showApproval = e.target.checked;
-      el.approvalRolesGroup.style.display = state.showApproval ? 'grid' : 'none';
+      el.approvalRolesGroup.style.display = state.showApproval ? 'block' : 'none';
       saveUserSettings();
       saveState();
       renderPreview();
     });
 
-    el.roleInputs.forEach((input) => {
-      input.addEventListener('input', (e) => {
-        const idx = Number(e.target.dataset.roleIdx);
-        state.approvalRoles[idx] = e.target.value;
-        saveUserSettings();
-        saveState();
-        renderPreview();
-      });
+    el.approvalRoleCheckboxes?.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('approval-role-checkbox')) return;
+      const options = getApprovalRoleOptionsList();
+      const checkedSet = new Set(
+        Array.from(el.approvalRoleCheckboxes.querySelectorAll('.approval-role-checkbox:checked')).map(
+          (cb) => cb.value
+        )
+      );
+      state.approvalRoles = options.filter((r) => checkedSet.has(r));
+      saveUserSettings();
+      saveState();
+      renderApprovalRolesEditor();
+      renderPreview();
+    });
+
+    el.btnEditApprovalRoles?.addEventListener('click', () => {
+      approvalEditMode = !approvalEditMode;
+      renderApprovalRolesEditor();
+    });
+
+    el.btnDoneApprovalEdit?.addEventListener('click', () => {
+      approvalEditMode = false;
+      renderApprovalRolesEditor();
+    });
+
+    el.btnResetApprovalRoles?.addEventListener('click', () => {
+      state.approvalRoleOptions = [...DEFAULT_APPROVAL_ROLE_OPTIONS];
+      state.approvalRoles = ['담당', '부장', '교감'];
+      saveUserSettings();
+      saveState();
+      renderApprovalRolesEditor();
+      renderPreview();
+      showToast('결재란 직위 목록을 기본값으로 복원했습니다.');
+    });
+
+    el.btnAddApprovalRole?.addEventListener('click', () => {
+      const val = (el.inputNewApprovalRole?.value || '').trim();
+      if (!val) return;
+      const options = getApprovalRoleOptionsList();
+      if (options.includes(val)) {
+        showToast('이미 목록에 있는 직위입니다.');
+        return;
+      }
+      options.push(val);
+      state.approvalRoleOptions = options;
+      state.approvalRoles = [...(state.approvalRoles || []).filter(Boolean), val];
+      el.inputNewApprovalRole.value = '';
+      saveUserSettings();
+      saveState();
+      renderApprovalRolesEditor();
+      renderPreview();
+    });
+
+    el.inputNewApprovalRole?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.btnAddApprovalRole?.click();
+      }
+    });
+
+    el.approvalEditList?.addEventListener('input', (e) => {
+      if (!e.target.classList.contains('approval-edit-input')) return;
+      const idx = Number(e.target.dataset.idx);
+      const options = getApprovalRoleOptionsList();
+      const oldName = options[idx];
+      const newName = e.target.value.trim();
+      if (!newName || oldName === newName) return;
+      options[idx] = newName;
+      state.approvalRoleOptions = options;
+      state.approvalRoles = (state.approvalRoles || []).map((r) => (r === oldName ? newName : r));
+      saveUserSettings();
+      saveState();
+      renderPreview();
+    });
+
+    el.approvalEditList?.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('.approval-delete-btn');
+      if (!delBtn) return;
+      const idx = Number(delBtn.dataset.idx);
+      const options = getApprovalRoleOptionsList();
+      const removed = options.splice(idx, 1)[0];
+      state.approvalRoleOptions = options;
+      state.approvalRoles = (state.approvalRoles || []).filter((r) => r !== removed);
+      saveUserSettings();
+      saveState();
+      renderApprovalRolesEditor();
+      renderPreview();
     });
 
     // 일반 안건 추가

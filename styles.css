@@ -368,7 +368,35 @@ body {
 .committee-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.approval-head-left {
+  display: flex;
+  align-items: center;
   gap: 10px;
+}
+
+.btn-icon-pencil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-icon-pencil:hover,
+.btn-icon-pencil.active {
+  background: #eff6ff;
+  border-color: var(--primary);
 }
 
 .committee-edit-box {

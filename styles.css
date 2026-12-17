@@ -1776,7 +1776,7 @@ body.preview-mode .a4-page-label {
 /* ===== 인쇄 전용 스타일 ===== */
 @page {
   size: A4 portrait;
-  margin: 20mm 20mm 12mm;
+  margin: 0;
 }
 
 @media print {
@@ -1821,8 +1821,8 @@ body.preview-mode .a4-page-label {
 
   .a4-page {
     width: 100% !important;
-    min-height: 270mm !important;
-    padding: 0 !important;
+    min-height: 297mm !important;
+    padding: 20mm 20mm 12mm !important;
     margin: 0 !important;
     box-shadow: none !important;
     -webkit-print-color-adjust: exact;

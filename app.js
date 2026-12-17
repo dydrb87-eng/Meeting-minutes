@@ -808,6 +808,14 @@
       : [...DEFAULT_COMMITTEE_MEMBERS];
   }
 
+  function getSelectedCommitteeMembers() {
+    const members = getCommitteeMembersList();
+    const selectedSet = new Set(
+      Array.isArray(state.selectedCommitteeMembers) ? state.selectedCommitteeMembers : []
+    );
+    return members.filter((m) => selectedSet.has(m));
+  }
+
   function syncCommitteeAttendeesString() {
     const members = getCommitteeMembersList();
     const selectedSet = new Set(Array.isArray(state.selectedCommitteeMembers) ? state.selectedCommitteeMembers : []);
@@ -883,18 +891,21 @@
       el.committeeAgendaTopic.value = state.committeeAgendaTopic || '';
     }
     if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
-    const members = getCommitteeMembersList();
+    const checkedMembers = getSelectedCommitteeMembers();
 
     el.committeeDialogueList.innerHTML = state.committeeDialogues
       .map((item, idx) => {
-        const speakerOptions = members.includes(item.speaker) || !item.speaker
-          ? members
-          : [item.speaker, ...members];
+        let speakerOptions = checkedMembers;
+        if (checkedMembers.length === 0) {
+          speakerOptions = item.speaker ? [item.speaker] : [''];
+        } else if (item.speaker && !checkedMembers.includes(item.speaker)) {
+          speakerOptions = [item.speaker, ...checkedMembers];
+        }
         const optionsHtml = speakerOptions
-          .map(
-            (m) =>
-              `<option value="${escapeHtml(m)}" ${m === item.speaker ? 'selected' : ''}>${escapeHtml(m)}</option>`
-          )
+          .map((m) => {
+            const label = m || '참석자를 먼저 선택하세요';
+            return `<option value="${escapeHtml(m)}" ${m === item.speaker ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+          })
           .join('');
         return `
           <div class="dialogue-row-card" data-idx="${idx}">
@@ -2045,6 +2056,7 @@
       syncCommitteeAttendeesString();
       saveState();
       renderCommitteeAttendees();
+      renderCommitteeDialogueEditor();
       renderPreview();
     });
 
@@ -2056,6 +2068,7 @@
       syncCommitteeAttendeesString();
       saveState();
       renderCommitteeAttendees();
+      renderCommitteeDialogueEditor();
       renderPreview();
     });
 
@@ -2077,6 +2090,7 @@
       saveUserSettings();
       saveState();
       renderCommitteeAttendees();
+      renderCommitteeDialogueEditor();
       renderPreview();
       showToast('위원회 참석자 목록을 기본값으로 복원했습니다.');
     });
@@ -2098,6 +2112,7 @@
       saveUserSettings();
       saveState();
       renderCommitteeAttendees();
+      renderCommitteeDialogueEditor();
       renderPreview();
     });
 
@@ -2189,10 +2204,10 @@
 
     el.btnAddDialogue?.addEventListener('click', () => {
       if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
-      const members = getCommitteeMembersList();
+      const checkedMembers = getSelectedCommitteeMembers();
       state.committeeDialogues.push({
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        speaker: members[0] || '교무부장',
+        speaker: checkedMembers[0] || '',
         content: '',
       });
       saveState();

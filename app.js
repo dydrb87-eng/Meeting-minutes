@@ -1213,8 +1213,7 @@
           </td>
           <td>
             <input
-              type="number"
-              min="0"
+              type="text"
               inputmode="numeric"
               class="elective-count-input${isApplicantCountModified(row) ? ' is-modified' : ''}"
               data-row-id="${escapeHtml(row.id)}"

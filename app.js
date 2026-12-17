@@ -116,7 +116,7 @@
       selectedCommitteeMembers: [],
       committeeAgendaTopic: '',
       committeeDialogues:
-        docType === '학교교육과정 위원회 회의록'
+        docType === '학교교육과정위원회 회의록'
           ? [
               {
                 id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
@@ -366,7 +366,7 @@
   }
 
   function isCommitteeDocType() {
-    return state.docType === '학교교육과정 위원회 회의록';
+    return state.docType === '학교교육과정위원회 회의록';
   }
 
   function loadDraftStore() {
@@ -375,9 +375,21 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
+          const drafts = parsed.drafts && typeof parsed.drafts === 'object' ? { ...parsed.drafts } : {};
+          if (drafts['학교교육과정 위원회 회의록'] && !drafts['학교교육과정위원회 회의록']) {
+            drafts['학교교육과정위원회 회의록'] = {
+              ...drafts['학교교육과정 위원회 회의록'],
+              docType: '학교교육과정위원회 회의록',
+            };
+            delete drafts['학교교육과정 위원회 회의록'];
+          }
+          const activeDocType =
+            parsed.activeDocType === '학교교육과정 위원회 회의록'
+              ? '학교교육과정위원회 회의록'
+              : parsed.activeDocType || '선택과목 개설 논의 협의록';
           draftStore = {
-            activeDocType: parsed.activeDocType || '선택과목 개설 논의 협의록',
-            drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
+            activeDocType,
+            drafts,
           };
           return;
         }

@@ -484,10 +484,7 @@ body {
 
 .pv-sign-space {
   display: inline-block;
-  min-width: 26px;
-  text-align: center;
-  color: #64748b;
-  letter-spacing: 0.08em;
+  min-width: 36px;
 }
 
 .pv-dialogue-box {

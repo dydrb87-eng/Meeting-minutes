@@ -1258,7 +1258,7 @@
       el.pvAttendees.innerHTML = `<div class="pv-sign-list">${attendeeList
         .map(
           (name) =>
-            `<span class="pv-sign-slot">${escapeHtml(name)}<span class="pv-sign-space">(인)</span></span>`
+            `<span class="pv-sign-slot">${escapeHtml(name)}<span class="pv-sign-space" aria-hidden="true"></span></span>`
         )
         .join('')}</div>`;
     } else {

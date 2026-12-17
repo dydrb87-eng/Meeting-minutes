@@ -1985,7 +1985,7 @@
 
     ['schoolYear', 'semester', 'meetingRound'].forEach((key) => {
       if (!el[key]) return;
-      const eventName = key === 'semester' || key === 'meetingRound' ? 'change' : 'input';
+      const eventName = key === 'semester' ? 'change' : 'input';
       el[key].addEventListener(eventName, (e) => {
         state[key] = e.target.value;
         refreshAutoTitle();

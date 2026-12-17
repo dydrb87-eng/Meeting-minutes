@@ -15,11 +15,11 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
-  <link rel="stylesheet" href="styles.css?v=202612172059" />
+  <link rel="stylesheet" href="styles.css?v=202612172100" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="app.js?v=202612172059" defer></script>
+  <script src="app.js?v=202612172100" defer></script>
 </head>
 <body>
   <!-- 상단 툴바 (인쇄 시 숨김) -->
@@ -27,7 +27,7 @@
     <div class="header-left">
       <div class="header-title-wrap">
         <h1 class="app-main-title">상지대관령고등학교 교과협의록 작성 프로그램</h1>
-        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_20:59)</span></p>
+        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_21:00)</span></p>
       </div>
     </div>
 
@@ -120,18 +120,7 @@
                 </div>
                 <div class="form-group hidden" id="meetingRoundGroup">
                   <label for="meetingRound">회차</label>
-                  <select id="meetingRound">
-                    <option value="1">제 1 회</option>
-                    <option value="2">제 2 회</option>
-                    <option value="3">제 3 회</option>
-                    <option value="4">제 4 회</option>
-                    <option value="5">제 5 회</option>
-                    <option value="6">제 6 회</option>
-                    <option value="7">제 7 회</option>
-                    <option value="8">제 8 회</option>
-                    <option value="9">제 9 회</option>
-                    <option value="10">제 10 회</option>
-                  </select>
+                  <input type="number" id="meetingRound" min="1" inputmode="numeric" value="1" placeholder="1" />
                 </div>
               </div>
             </div>

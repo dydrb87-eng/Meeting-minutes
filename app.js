@@ -1520,9 +1520,30 @@
           });
         });
       }
+    } else if (isCommitteeDocType()) {
+      const box = el.pvCommitteeDialogueBox;
+      if (box) {
+        let curBox = document.createElement('div');
+        curBox.className = 'pv-dialogue-box';
+        currentSheet.appendChild(curBox);
+        usedHeight += 24;
+
+        Array.from(box.children).forEach((child) => {
+          const cH = child.offsetHeight + 9;
+          if (usedHeight + cH > maxContentHeight && curBox.children.length > 0) {
+            startNewSheet();
+            curBox = document.createElement('div');
+            curBox.className = 'pv-dialogue-box';
+            currentSheet.appendChild(curBox);
+            usedHeight += 24;
+          }
+          curBox.appendChild(child.cloneNode(true));
+          usedHeight += cH;
+        });
+      }
     } else {
       const tableEl = el.pvStandardAgendaTable;
-      if (tableEl) {
+      if (tableEl && !tableEl.classList.contains('hidden')) {
         const colgroupEl = tableEl.querySelector('colgroup');
         const theadEl = tableEl.tHead;
         const theadH = theadEl ? theadEl.offsetHeight : 0;

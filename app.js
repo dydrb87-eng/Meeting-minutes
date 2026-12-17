@@ -650,6 +650,11 @@
     });
   }
 
+  function isApplicantCountModified(row) {
+    if (!row || row.originalApplicantCount === undefined) return false;
+    return String(row.applicantCount ?? '').trim() !== String(row.originalApplicantCount ?? '').trim();
+  }
+
   function isDecisionChangedSubject(row) {
     const status = String(row?.openStatus || '').trim();
     const decision = String(row?.finalDecision || '').trim();
@@ -871,7 +876,17 @@
           <td class="col-left">
             ${termBadge}<strong>${escapeHtml(row.subjectName || '-')}</strong>
           </td>
-          <td>${escapeHtml(row.applicantCount || '-')}</td>
+          <td>
+            <input
+              type="number"
+              min="0"
+              inputmode="numeric"
+              class="elective-count-input${isApplicantCountModified(row) ? ' is-modified' : ''}"
+              data-row-id="${escapeHtml(row.id)}"
+              value="${escapeHtml(row.applicantCount ?? '')}"
+              aria-label="${escapeHtml(row.subjectName || '과목')} 인원"
+            />
+          </td>
           <td><span class="meta-pill ${statusClass}">${escapeHtml(row.openStatus || '-')}</span></td>
           <td>
             <select class="elective-decision-select ${decisionClass}" data-row-id="${escapeHtml(row.id)}" aria-label="협의 의견 선택">
@@ -1076,7 +1091,7 @@
                   <tr>
                     <td>${idx + 1}</td>
                     <td class="col-subject-name${isDecisionChangedSubject(row) ? ' subject-underlined' : ''}">${escapeHtml(row.subjectName || '-')}</td>
-                    <td>${escapeHtml(row.applicantCount || '-')}</td>
+                    <td class="${isApplicantCountModified(row) ? 'count-underlined' : ''}">${escapeHtml(row.applicantCount || '-')}</td>
                     <td>${escapeHtml(row.openStatus || '-')}</td>
                     <td>${escapeHtml(row.finalDecision || '')}</td>
                     <td class="col-opinion">${escapeHtml(row.opinion || '-')}</td>
@@ -1534,6 +1549,8 @@
           subjectName: subjName,
           applicantCount:
             colMap.applicantCount >= 0 ? String(row[colMap.applicantCount] ?? '').trim() : '',
+          originalApplicantCount:
+            colMap.applicantCount >= 0 ? String(row[colMap.applicantCount] ?? '').trim() : '',
           openStatus: colMap.openStatus >= 0 ? String(row[colMap.openStatus] ?? '').trim() : '',
           finalDecision,
           staffOpinion: opinionText,
@@ -1865,6 +1882,20 @@
     });
 
     el.electiveRowsEditor.addEventListener('input', (e) => {
+      if (e.target.classList.contains('elective-count-input')) {
+        const id = e.target.dataset.rowId;
+        const target = state.electiveRows.find((r) => r.id === id);
+        if (target) {
+          if (target.originalApplicantCount === undefined) {
+            target.originalApplicantCount = target.applicantCount ?? '';
+          }
+          target.applicantCount = e.target.value.trim();
+          e.target.classList.toggle('is-modified', isApplicantCountModified(target));
+          saveState();
+          renderPreview();
+        }
+        return;
+      }
       if (e.target.classList.contains('autofill-config-input')) {
         const key = e.target.dataset.configKey;
         if (!state.autoFillConfig) state.autoFillConfig = { ...DEFAULT_AUTOFILL_CONFIG };
@@ -2557,6 +2588,11 @@
                 font: { name: '맑은 고딕', size: 9, bold: true, underline: isDecisionChangedSubject(row) },
                 border: thinBorder,
                 alignment: { horizontal: 'left', vertical: 'middle', wrapText: true },
+              });
+              applyRangeStyle(curRow, 8, curRow, 9, {
+                font: { name: '맑은 고딕', size: 9, underline: isApplicantCountModified(row) },
+                border: thinBorder,
+                alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
               });
               applyRangeStyle(curRow, 16, curRow, totalCols, {
                 font: { name: '맑은 고딕', size: 9 },

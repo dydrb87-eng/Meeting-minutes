@@ -647,6 +647,25 @@ textarea {
   cursor: pointer;
 }
 
+.round-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.round-input-wrap input {
+  width: 52px;
+  text-align: center;
+  padding: 7px 6px;
+}
+
+.round-affix {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+}
+
 .date-input-wrap {
   display: flex;
   align-items: center;

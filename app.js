@@ -123,17 +123,7 @@
       committeeMembers: [...DEFAULT_COMMITTEE_MEMBERS],
       selectedCommitteeMembers: [],
       committeeAgendaTopic: '',
-      committeeDialogues:
-        docType === '학교교육과정위원회 회의록'
-          ? [
-              {
-                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-                speaker: '교무부장',
-                content: `지금부터 제1회 학교교육과정위원회 회의를 시작하겠습니다. 안건은 '안건명'입니다.`,
-                isAutoOpening: true,
-              },
-            ]
-          : [],
+      committeeDialogues: [],
       agendas: [],
       electiveFileName: '',
       electiveRows: [],
@@ -319,6 +309,7 @@
     btnDoneCommitteeEdit: document.getElementById('btnDoneCommitteeEdit'),
     committeeDialogueWrap: document.getElementById('committeeDialogueWrap'),
     committeeAgendaTopic: document.getElementById('committeeAgendaTopic'),
+    btnConfirmCommitteeAgenda: document.getElementById('btnConfirmCommitteeAgenda'),
     committeeDialogueList: document.getElementById('committeeDialogueList'),
     btnAddDialogue: document.getElementById('btnAddDialogue'),
     agendaSectionHeading: document.getElementById('agendaSectionHeading'),
@@ -455,22 +446,6 @@
         ...(parsed.autoFillConfig || {}),
       },
     };
-    if (docType === '학교교육과정위원회 회의록') {
-      const list = Array.isArray(merged.committeeDialogues) ? merged.committeeDialogues : [];
-      if (list.length === 0) {
-        merged.committeeDialogues = [
-          {
-            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-            speaker: '교무부장',
-            content: buildCommitteeOpeningText(merged),
-            isAutoOpening: true,
-          },
-        ];
-      } else if (list[0] && (list[0].isAutoOpening || (list[0].speaker === '교무부장' && !String(list[0].content || '').trim()))) {
-        list[0].isAutoOpening = true;
-        list[0].content = buildCommitteeOpeningText(merged);
-      }
-    }
     return merged;
   }
 
@@ -2129,9 +2104,43 @@
     // 위원회 회의록 대화식 안건/내용 입력
     el.committeeAgendaTopic?.addEventListener('input', (e) => {
       state.committeeAgendaTopic = e.target.value;
-      syncAutoOpeningDialogue();
       saveState();
       renderPreview();
+    });
+
+    const addOrUpdateOpeningDialogue = () => {
+      if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
+      const openingText = buildCommitteeOpeningText();
+      const first = state.committeeDialogues[0];
+      if (
+        first &&
+        (first.isAutoOpening ||
+          (first.speaker === '교무부장' && !String(first.content || '').trim()))
+      ) {
+        first.speaker = '교무부장';
+        first.content = openingText;
+        first.isAutoOpening = true;
+      } else {
+        state.committeeDialogues.unshift({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+          speaker: '교무부장',
+          content: openingText,
+          isAutoOpening: true,
+        });
+      }
+      saveState();
+      renderCommitteeDialogueEditor();
+      renderPreview();
+      showToast('첫 발언(교무부장)이 추가되었습니다.');
+    };
+
+    el.btnConfirmCommitteeAgenda?.addEventListener('click', addOrUpdateOpeningDialogue);
+
+    el.committeeAgendaTopic?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addOrUpdateOpeningDialogue();
+      }
     });
 
     el.btnAddDialogue?.addEventListener('click', () => {
@@ -2242,9 +2251,43 @@
     // 위원회 회의록 대화식 안건/내용 입력
     el.committeeAgendaTopic?.addEventListener('input', (e) => {
       state.committeeAgendaTopic = e.target.value;
-      syncAutoOpeningDialogue();
       saveState();
       renderPreview();
+    });
+
+    const addOrUpdateOpeningDialogue = () => {
+      if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
+      const openingText = buildCommitteeOpeningText();
+      const first = state.committeeDialogues[0];
+      if (
+        first &&
+        (first.isAutoOpening ||
+          (first.speaker === '교무부장' && !String(first.content || '').trim()))
+      ) {
+        first.speaker = '교무부장';
+        first.content = openingText;
+        first.isAutoOpening = true;
+      } else {
+        state.committeeDialogues.unshift({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+          speaker: '교무부장',
+          content: openingText,
+          isAutoOpening: true,
+        });
+      }
+      saveState();
+      renderCommitteeDialogueEditor();
+      renderPreview();
+      showToast('첫 발언(교무부장)이 추가되었습니다.');
+    };
+
+    el.btnConfirmCommitteeAgenda?.addEventListener('click', addOrUpdateOpeningDialogue);
+
+    el.committeeAgendaTopic?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addOrUpdateOpeningDialogue();
+      }
     });
 
     el.btnAddDialogue?.addEventListener('click', () => {

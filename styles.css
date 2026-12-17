@@ -451,6 +451,17 @@ body {
   gap: 10px;
 }
 
+.agenda-confirm-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agenda-confirm-row input {
+  flex: 1;
+  min-width: 0;
+}
+
 .committee-dialogue-toolbar {
   display: flex;
   align-items: center;

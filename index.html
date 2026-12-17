@@ -15,11 +15,11 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
-  <link rel="stylesheet" href="styles.css?v=202612172116" />
+  <link rel="stylesheet" href="styles.css?v=202612172118" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="app.js?v=202612172116" defer></script>
+  <script src="app.js?v=202612172118" defer></script>
 </head>
 <body>
   <!-- 상단 툴바 (인쇄 시 숨김) -->
@@ -27,7 +27,7 @@
     <div class="header-left">
       <div class="header-title-wrap">
         <h1 class="app-main-title">상지대관령고등학교 교과협의록 작성 프로그램</h1>
-        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_21:16)</span></p>
+        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_21:18)</span></p>
       </div>
     </div>
 
@@ -219,7 +219,7 @@
               </div>
             </div>
             <div class="committee-dialogue-toolbar" style="justify-content: flex-end;">
-              <button type="button" id="btnAddDialogue" class="btn btn-sm btn-primary">+ 발언 추가</button>
+              <button type="button" id="btnAddDialogue" class="btn btn-sm btn-primary" title="단축키: Alt + Enter">+ 발언 추가 (Alt+Enter)</button>
             </div>
             <div id="committeeDialogueList" class="committee-dialogue-list">
               <!-- JS에서 동적 생성 -->

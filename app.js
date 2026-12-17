@@ -2202,7 +2202,7 @@
       }
     });
 
-    el.btnAddDialogue?.addEventListener('click', () => {
+    const addDialogueRowAndFocus = () => {
       if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
       const checkedMembers = getSelectedCommitteeMembers();
       state.committeeDialogues.push({
@@ -2213,6 +2213,21 @@
       saveState();
       renderCommitteeDialogueEditor();
       renderPreview();
+      const newIdx = state.committeeDialogues.length - 1;
+      const newTextarea = el.committeeDialogueList?.querySelector(
+        `.dialogue-content-input[data-idx="${newIdx}"]`
+      );
+      if (newTextarea) newTextarea.focus();
+    };
+
+    el.btnAddDialogue?.addEventListener('click', addDialogueRowAndFocus);
+
+    document.addEventListener('keydown', (e) => {
+      if (!isCommitteeDocType()) return;
+      if (e.altKey && !e.ctrlKey && !e.shiftKey && e.key === 'Enter') {
+        e.preventDefault();
+        addDialogueRowAndFocus();
+      }
     });
 
     el.committeeDialogueList?.addEventListener('change', (e) => {

@@ -1777,6 +1777,12 @@ body.preview-mode .a4-page-label {
 @page {
   size: A4 portrait;
   margin: 0;
+  @top-left { content: none; }
+  @top-center { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-center { content: none; }
+  @bottom-right { content: none; }
 }
 
 @media print {

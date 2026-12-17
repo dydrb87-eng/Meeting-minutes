@@ -456,12 +456,8 @@
       },
     };
     if (docType === '학교교육과정위원회 회의록') {
-      const list = merged.committeeDialogues;
-      const isEmptySingle =
-        !Array.isArray(list) ||
-        list.length === 0 ||
-        (list.length === 1 && !String(list[0]?.content || '').trim());
-      if (isEmptySingle) {
+      const list = Array.isArray(merged.committeeDialogues) ? merged.committeeDialogues : [];
+      if (list.length === 0) {
         merged.committeeDialogues = [
           {
             id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
@@ -470,6 +466,9 @@
             isAutoOpening: true,
           },
         ];
+      } else if (list[0] && (list[0].isAutoOpening || (list[0].speaker === '교무부장' && !String(list[0].content || '').trim()))) {
+        list[0].isAutoOpening = true;
+        list[0].content = buildCommitteeOpeningText(merged);
       }
     }
     return merged;
@@ -889,7 +888,14 @@
   function syncAutoOpeningDialogue() {
     if (!isCommitteeDocType() || !Array.isArray(state.committeeDialogues)) return;
     const first = state.committeeDialogues[0];
-    if (first && first.isAutoOpening) {
+    if (
+      first &&
+      (first.isAutoOpening ||
+        (first.isAutoOpening === undefined &&
+          first.speaker === '교무부장' &&
+          !String(first.content || '').trim()))
+    ) {
+      first.isAutoOpening = true;
       first.content = buildCommitteeOpeningText();
       const firstTextarea = el.committeeDialogueList?.querySelector('.dialogue-content-input[data-idx="0"]');
       if (firstTextarea) firstTextarea.value = first.content;

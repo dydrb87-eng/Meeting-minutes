@@ -187,6 +187,49 @@ body {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
 }
 
+.admin-mode-btn {
+  font-size: 11px;
+  padding: 5px 8px;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+.admin-mode-btn.admin-active {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+  font-weight: 700;
+}
+
+.admin-modal-card {
+  width: min(320px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-password-input {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  text-align: center;
+  letter-spacing: 0.2em;
+}
+
+.admin-password-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.count-underlined-editor {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--text-muted);

@@ -100,6 +100,8 @@
   let autoFillSettingsOpen = false;
   let committeeEditMode = false;
   let approvalEditMode = false;
+  let isAdminMode = false;
+  const ADMIN_PASS_CODE = [48, 48, 48, 49];
   let draftStore = { activeDocType: '선택과목 개설 논의 협의록', drafts: {} };
 
   const createDefaultState = (docType = '선택과목 개설 논의 협의록') => {
@@ -357,6 +359,12 @@
     btnImportJson: document.getElementById('btnImportJson'),
     inputImportJson: document.getElementById('inputImportJson'),
     btnDownloadExcel: document.getElementById('btnDownloadExcel'),
+    btnToggleAdminMode: document.getElementById('btnToggleAdminMode'),
+    adminPasswordModal: document.getElementById('adminPasswordModal'),
+    inputAdminPassword: document.getElementById('inputAdminPassword'),
+    adminPasswordError: document.getElementById('adminPasswordError'),
+    btnCancelAdminPassword: document.getElementById('btnCancelAdminPassword'),
+    btnSubmitAdminPassword: document.getElementById('btnSubmitAdminPassword'),
     btnPrint: document.getElementById('btnPrint'),
     docFontSelect: document.getElementById('docFontSelect'),
     previewModeLabel: document.getElementById('previewModeLabel'),
@@ -1240,23 +1248,31 @@
             ${termBadge}<strong>${escapeHtml(row.subjectName || '-')}</strong>
           </td>
           <td>
-            <input
-              type="text"
-              inputmode="numeric"
-              class="elective-count-input${isApplicantCountModified(row) ? ' is-modified' : ''}"
-              data-row-id="${escapeHtml(row.id)}"
-              value="${escapeHtml(row.applicantCount ?? '')}"
-              aria-label="${escapeHtml(row.subjectName || '과목')} 인원"
-            />
+            ${
+              isAdminMode
+                ? `<input
+                    type="text"
+                    inputmode="numeric"
+                    class="elective-count-input${isApplicantCountModified(row) ? ' is-modified' : ''}"
+                    data-row-id="${escapeHtml(row.id)}"
+                    value="${escapeHtml(row.applicantCount ?? '')}"
+                    aria-label="${escapeHtml(row.subjectName || '과목')} 인원"
+                  />`
+                : `<span class="${isApplicantCountModified(row) ? 'count-underlined-editor' : ''}">${escapeHtml(row.applicantCount || '-')}</span>`
+            }
           </td>
           <td>
-            <select
-              class="elective-status-select ${statusClass}${isOpenStatusModified(row) ? ' is-modified' : ''}"
-              data-row-id="${escapeHtml(row.id)}"
-              aria-label="${escapeHtml(row.subjectName || '과목')} 개설 상태"
-            >
-              ${statusOptionsHtml}
-            </select>
+            ${
+              isAdminMode
+                ? `<select
+                    class="elective-status-select ${statusClass}${isOpenStatusModified(row) ? ' is-modified' : ''}"
+                    data-row-id="${escapeHtml(row.id)}"
+                    aria-label="${escapeHtml(row.subjectName || '과목')} 개설 상태"
+                  >
+                    ${statusOptionsHtml}
+                  </select>`
+                : `<span class="meta-pill ${statusClass}${isOpenStatusModified(row) ? ' is-modified' : ''}">${escapeHtml(row.openStatus || '-')}</span>`
+            }
           </td>
           <td>
             <select class="elective-decision-select ${decisionClass}" data-row-id="${escapeHtml(row.id)}" aria-label="협의 의견 선택">
@@ -2976,6 +2992,72 @@
 
     // 엑셀 다운로드
     el.btnDownloadExcel.addEventListener('click', exportToExcel);
+
+    // 관리자 / 일반 모드 전환 (비밀번호 확인)
+    const updateAdminModeUI = () => {
+      if (!el.btnToggleAdminMode) return;
+      el.btnToggleAdminMode.classList.toggle('admin-active', isAdminMode);
+      el.btnToggleAdminMode.textContent = isAdminMode
+        ? '🔓 관리자 / 일반 전환'
+        : '🔒 관리자 / 일반 전환';
+    };
+
+    const closeAdminModal = () => {
+      if (el.adminPasswordModal) el.adminPasswordModal.classList.add('hidden');
+      if (el.inputAdminPassword) el.inputAdminPassword.value = '';
+      if (el.adminPasswordError) el.adminPasswordError.classList.add('hidden');
+    };
+
+    const verifyAdminPassword = (val) => {
+      const s = String(val || '');
+      if (s.length !== ADMIN_PASS_CODE.length) return false;
+      return ADMIN_PASS_CODE.every((code, idx) => s.charCodeAt(idx) === code);
+    };
+
+    const submitAdminPassword = () => {
+      const entered = el.inputAdminPassword?.value || '';
+      if (verifyAdminPassword(entered)) {
+        isAdminMode = true;
+        closeAdminModal();
+        updateAdminModeUI();
+        renderElectiveEditor();
+        showToast('관리자 모드로 전환되었습니다. (인원·개설 상태 수정 가능)');
+      } else {
+        if (el.adminPasswordError) el.adminPasswordError.classList.remove('hidden');
+        if (el.inputAdminPassword) {
+          el.inputAdminPassword.focus();
+          el.inputAdminPassword.select();
+        }
+      }
+    };
+
+    el.btnToggleAdminMode?.addEventListener('click', () => {
+      if (isAdminMode) {
+        isAdminMode = false;
+        updateAdminModeUI();
+        renderElectiveEditor();
+        showToast('일반 모드로 전환되었습니다.');
+        return;
+      }
+      if (el.adminPasswordError) el.adminPasswordError.classList.add('hidden');
+      if (el.inputAdminPassword) el.inputAdminPassword.value = '';
+      if (el.adminPasswordModal) el.adminPasswordModal.classList.remove('hidden');
+      el.inputAdminPassword?.focus();
+    });
+
+    el.btnCancelAdminPassword?.addEventListener('click', closeAdminModal);
+    el.btnSubmitAdminPassword?.addEventListener('click', submitAdminPassword);
+    el.inputAdminPassword?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitAdminPassword();
+      } else if (e.key === 'Escape') {
+        closeAdminModal();
+      }
+    });
+    el.adminPasswordModal?.addEventListener('click', (e) => {
+      if (e.target === el.adminPasswordModal) closeAdminModal();
+    });
 
     // 인쇄 시 상단 브라우저 머리글(제목) 노출 방지 보조
     let savedDocTitleForPrint = document.title;

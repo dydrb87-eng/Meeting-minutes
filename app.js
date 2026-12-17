@@ -290,7 +290,7 @@
     semester: document.getElementById('semester'),
     meetingRoundGroup: document.getElementById('meetingRoundGroup'),
     meetingRound: document.getElementById('meetingRound'),
-    showApproval: document.getElementById('showApproval'),
+    btnToggleAllApproval: document.getElementById('btnToggleAllApproval'),
     approvalRolesGroup: document.getElementById('approvalRolesGroup'),
     btnEditApprovalRoles: document.getElementById('btnEditApprovalRoles'),
     approvalRoleCheckboxes: document.getElementById('approvalRoleCheckboxes'),
@@ -925,8 +925,6 @@
     el.schoolYear.value = state.schoolYear || '';
     el.semester.value = state.semester || '1';
     if (el.meetingRound) el.meetingRound.value = state.meetingRound || '1';
-    el.showApproval.checked = Boolean(state.showApproval);
-    el.approvalRolesGroup.style.display = state.showApproval ? 'block' : 'none';
     renderApprovalRolesEditor();
 
     el.meetingDate.value = state.meetingDate || '';
@@ -1333,7 +1331,7 @@
 
     // 결재란 렌더링
     const activeRoles = state.approvalRoles.map((r) => r.trim()).filter(Boolean);
-    if (state.showApproval && activeRoles.length > 0) {
+    if (activeRoles.length > 0) {
       el.pvApprovalTable.style.display = 'table';
       const headerCells = activeRoles
         .map((role) => `<th class="role-cell">${escapeHtml(role)}</th>`)
@@ -2287,11 +2285,15 @@
       renderPreview();
     });
 
-    el.showApproval.addEventListener('change', (e) => {
-      state.showApproval = e.target.checked;
-      el.approvalRolesGroup.style.display = state.showApproval ? 'block' : 'none';
+    el.btnToggleAllApproval?.addEventListener('click', () => {
+      const options = getApprovalRoleOptionsList();
+      const selected = (state.approvalRoles || []).map((r) => String(r || '').trim()).filter(Boolean);
+      const allSelected = options.length > 0 && options.every((opt) => selected.includes(opt));
+      state.approvalRoles = allSelected ? [] : [...options];
+      state.showApproval = state.approvalRoles.length > 0;
       saveUserSettings();
       saveState();
+      renderApprovalRolesEditor();
       renderPreview();
     });
 
@@ -2304,6 +2306,7 @@
         )
       );
       state.approvalRoles = options.filter((r) => checkedSet.has(r));
+      state.showApproval = state.approvalRoles.length > 0;
       saveUserSettings();
       saveState();
       renderApprovalRolesEditor();
@@ -3060,9 +3063,7 @@
       ws.getRow(1).height = 8;
 
       // 2~3행: 제목 + 결재란
-      const activeRoles = state.showApproval
-        ? state.approvalRoles.map((r) => r.trim()).filter(Boolean)
-        : [];
+      const activeRoles = state.approvalRoles.map((r) => r.trim()).filter(Boolean);
       const titleText = (state.docTitle || '교과 협의록').trim();
 
       if (activeRoles.length > 0) {

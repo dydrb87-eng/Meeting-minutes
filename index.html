@@ -15,11 +15,11 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
-  <link rel="stylesheet" href="styles.css?v=202612172058" />
+  <link rel="stylesheet" href="styles.css?v=202612172059" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="app.js?v=202612172058" defer></script>
+  <script src="app.js?v=202612172059" defer></script>
 </head>
 <body>
   <!-- 상단 툴바 (인쇄 시 숨김) -->
@@ -27,7 +27,7 @@
     <div class="header-left">
       <div class="header-title-wrap">
         <h1 class="app-main-title">상지대관령고등학교 교과협의록 작성 프로그램</h1>
-        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_20:58)</span></p>
+        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_20:59)</span></p>
       </div>
     </div>
 
@@ -81,14 +81,11 @@
             </div>
             <div class="approval-config">
               <div class="approval-config-head">
-                <div class="approval-head-left">
-                  <label>결재란 구성</label>
-                  <label class="checkbox-inline">
-                    <input type="checkbox" id="showApproval" checked />
-                    표시
-                  </label>
+                <label>결재란 구성</label>
+                <div class="committee-actions">
+                  <button type="button" id="btnToggleAllApproval" class="btn-link">전체 선택/해제</button>
+                  <button type="button" id="btnEditApprovalRoles" class="btn-icon-pencil" title="결재란 직위 편집" aria-label="결재란 직위 편집">✏️</button>
                 </div>
-                <button type="button" id="btnEditApprovalRoles" class="btn-icon-pencil" title="결재란 직위 편집" aria-label="결재란 직위 편집">✏️</button>
               </div>
               <div id="approvalRolesGroup">
                 <div id="approvalRoleCheckboxes" class="subject-checkbox-grid">

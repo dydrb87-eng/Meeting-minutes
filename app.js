@@ -990,6 +990,11 @@
     return String(row.applicantCount ?? '').trim() !== String(row.originalApplicantCount ?? '').trim();
   }
 
+  function isOpenStatusModified(row) {
+    if (!row || row.originalOpenStatus === undefined) return false;
+    return String(row.openStatus ?? '').trim() !== String(row.originalOpenStatus ?? '').trim();
+  }
+
   function isDecisionChangedSubject(row) {
     const status = String(row?.openStatus || '').trim();
     const decision = String(row?.finalDecision || '').trim();
@@ -1029,6 +1034,15 @@
     return cfg.applyMode === 'all_by_count'
       ? `전체 과목 대상 (${cfg.minCountThreshold}명 이하 폐강 · 초과 개설)`
       : `개설 상태가 '협의'인 과목만 자동 입력`;
+  }
+
+  function getUniqueOpenStatusOptions() {
+    const seen = new Set();
+    state.electiveRows.forEach((r) => {
+      const s = String(r.openStatus || '').trim();
+      if (s) seen.add(s);
+    });
+    return Array.from(seen);
   }
 
   function renderElectiveEditor() {
@@ -1176,6 +1190,7 @@
       </div>
       ${settingsPanelHtml}
     `;
+    const openStatusOptions = getUniqueOpenStatusOptions();
     const renderRowHtml = (row, idx, showTermPrefix = false) => {
       const statusClass = row.openStatus.includes('협의')
         ? 'status-consult'
@@ -1188,6 +1203,19 @@
               : row.openStatus.includes('개설')
                 ? 'status-open'
                 : '';
+      const rowStatusVal = String(row.openStatus || '').trim();
+      const rowStatusOpts =
+        rowStatusVal && !openStatusOptions.includes(rowStatusVal)
+          ? [rowStatusVal, ...openStatusOptions]
+          : openStatusOptions.length > 0
+            ? openStatusOptions
+            : ['개설 예정', '폐강 예정', '협의'];
+      const statusOptionsHtml = rowStatusOpts
+        .map(
+          (opt) =>
+            `<option value="${escapeHtml(opt)}" ${opt === rowStatusVal ? 'selected' : ''}>${escapeHtml(opt)}</option>`
+        )
+        .join('');
       const decisionVal =
         row.finalDecision === '개설' || row.finalDecision === '폐강' ? row.finalDecision : '';
       const termBadge = showTermPrefix
@@ -1221,7 +1249,15 @@
               aria-label="${escapeHtml(row.subjectName || '과목')} 인원"
             />
           </td>
-          <td><span class="meta-pill ${statusClass}">${escapeHtml(row.openStatus || '-')}</span></td>
+          <td>
+            <select
+              class="elective-status-select ${statusClass}${isOpenStatusModified(row) ? ' is-modified' : ''}"
+              data-row-id="${escapeHtml(row.id)}"
+              aria-label="${escapeHtml(row.subjectName || '과목')} 개설 상태"
+            >
+              ${statusOptionsHtml}
+            </select>
+          </td>
           <td>
             <select class="elective-decision-select ${decisionClass}" data-row-id="${escapeHtml(row.id)}" aria-label="협의 의견 선택">
               ${emptyOptionHtml}
@@ -1934,6 +1970,7 @@
           originalApplicantCount:
             colMap.applicantCount >= 0 ? String(row[colMap.applicantCount] ?? '').trim() : '',
           openStatus: colMap.openStatus >= 0 ? String(row[colMap.openStatus] ?? '').trim() : '',
+          originalOpenStatus: colMap.openStatus >= 0 ? String(row[colMap.openStatus] ?? '').trim() : '',
           finalDecision,
           staffOpinion: opinionText,
           opinion: cleanedOpinion,
@@ -2519,6 +2556,20 @@
             ? '동일 협의 내용 셀 병합을 적용했습니다.'
             : '동일 협의 내용 셀 병합을 해제했습니다.'
         );
+        return;
+      }
+      if (e.target.classList.contains('elective-status-select')) {
+        const id = e.target.dataset.rowId;
+        const target = state.electiveRows.find((r) => r.id === id);
+        if (target) {
+          if (target.originalOpenStatus === undefined) {
+            target.originalOpenStatus = target.openStatus ?? '';
+          }
+          target.openStatus = e.target.value;
+          saveState();
+          renderElectiveEditor();
+          renderPreview();
+        }
         return;
       }
       if (e.target.classList.contains('autofill-config-input')) {

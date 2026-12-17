@@ -2211,10 +2211,10 @@
       renderCommitteeDialogueEditor();
       renderPreview();
       const newIdx = state.committeeDialogues.length - 1;
-      const newTextarea = el.committeeDialogueList?.querySelector(
-        `.dialogue-content-input[data-idx="${newIdx}"]`
+      const newSpeakerSelect = el.committeeDialogueList?.querySelector(
+        `.dialogue-speaker-select[data-idx="${newIdx}"]`
       );
-      if (newTextarea) newTextarea.focus();
+      if (newSpeakerSelect) newSpeakerSelect.focus();
     };
 
     el.btnAddDialogue?.addEventListener('click', addDialogueRowAndFocus);

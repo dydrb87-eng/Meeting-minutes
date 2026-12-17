@@ -2199,6 +2199,16 @@
 
     // 엑셀 다운로드
     el.btnDownloadExcel.addEventListener('click', exportToExcel);
+
+    // 인쇄 시 상단 브라우저 머리글(제목) 노출 방지 보조
+    let savedDocTitleForPrint = document.title;
+    window.addEventListener('beforeprint', () => {
+      savedDocTitleForPrint = document.title;
+      document.title = ' ';
+    });
+    window.addEventListener('afterprint', () => {
+      document.title = savedDocTitleForPrint;
+    });
   }
 
   function triggerDownload(blob, filename) {

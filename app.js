@@ -43,7 +43,9 @@
     }
     const termParts = [];
     if (s.schoolYear) termParts.push(`${s.schoolYear}학년도`);
-    if (s.semester) termParts.push(`${s.semester}학기`);
+    if (s.semester && s.docType !== '선택과목 개설 논의 협의록') {
+      termParts.push(`${s.semester}학기`);
+    }
     const termLine = termParts.join(' ');
 
     const subj = formatSubjectWithGwa(s.subjectName);
@@ -454,6 +456,13 @@
         ...(parsed.autoFillConfig || {}),
       },
     };
+    if (
+      docType === '선택과목 개설 논의 협의록' &&
+      typeof merged.docTitle === 'string' &&
+      /^\d{4}학년도\s+\d학기\s*\n\s*선택과목 개설 논의 협의록/.test(merged.docTitle)
+    ) {
+      merged.docTitle = buildDocTitle(merged);
+    }
     return merged;
   }
 
@@ -751,7 +760,7 @@
       : '▣ 협의 안건 및 내용';
 
     const committee = isCommitteeDocType();
-    if (el.semesterGroup) el.semesterGroup.classList.toggle('hidden', committee);
+    if (el.semesterGroup) el.semesterGroup.classList.toggle('hidden', committee || elective);
     if (el.meetingRoundGroup) el.meetingRoundGroup.classList.toggle('hidden', !committee);
     if (el.standardAttendeesWrap) el.standardAttendeesWrap.classList.toggle('hidden', committee);
     if (el.committeeAttendeesWrap) el.committeeAttendeesWrap.classList.toggle('hidden', !committee);

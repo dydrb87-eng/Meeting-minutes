@@ -39,7 +39,7 @@
       const line1 = [s.schoolYear ? `${s.schoolYear}학년도` : '', roundNum ? `제${roundNum}회` : '']
         .filter(Boolean)
         .join(' ');
-      return [line1, '학교교육과정 위원회 회의록'].filter(Boolean).join('\n');
+      return [line1, '학교교육과정위원회 회의록'].filter(Boolean).join('\n');
     }
     const termParts = [];
     if (s.schoolYear) termParts.push(`${s.schoolYear}학년도`);

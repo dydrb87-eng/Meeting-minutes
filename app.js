@@ -76,7 +76,20 @@
     hahmlet: "'Hahmlet', 'Nanum Myeongjo', serif",
   };
 
+  const DEFAULT_COMMITTEE_MEMBERS = [
+    '교장',
+    '교감',
+    '교무부장',
+    '연구부장',
+    '학생부장',
+    '기숙사체육부장',
+    '직업교육부장',
+    '진로정보부장',
+    '교육과정계',
+  ];
+
   let autoFillSettingsOpen = false;
+  let committeeEditMode = false;
   let draftStore = { activeDocType: '선택과목 개설 논의 협의록', drafts: {} };
 
   const createDefaultState = (docType = '선택과목 개설 논의 협의록') => {
@@ -95,6 +108,19 @@
       meetingDate: today,
       location: '교무실',
       attendees: isElective ? '임현희, 송용규' : '',
+      committeeMembers: [...DEFAULT_COMMITTEE_MEMBERS],
+      selectedCommitteeMembers: [],
+      committeeAgendaTopic: '',
+      committeeDialogues:
+        docType === '학교교육과정 위원회 회의록'
+          ? [
+              {
+                id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+                speaker: '교무부장',
+                content: '',
+              },
+            ]
+          : [],
       agendas: [],
       electiveFileName: '',
       electiveRows: [],
@@ -254,6 +280,22 @@
     location: document.getElementById('location'),
     attendees: document.getElementById('attendees'),
     attendeeCountBadge: document.getElementById('attendeeCountBadge'),
+    standardAttendeesWrap: document.getElementById('standardAttendeesWrap'),
+    committeeAttendeesWrap: document.getElementById('committeeAttendeesWrap'),
+    committeeCountBadge: document.getElementById('committeeCountBadge'),
+    btnToggleAllCommittee: document.getElementById('btnToggleAllCommittee'),
+    btnEditCommitteeMembers: document.getElementById('btnEditCommitteeMembers'),
+    committeeMemberCheckboxes: document.getElementById('committeeMemberCheckboxes'),
+    committeeEditBox: document.getElementById('committeeEditBox'),
+    committeeEditList: document.getElementById('committeeEditList'),
+    inputNewCommitteeMember: document.getElementById('inputNewCommitteeMember'),
+    btnAddCommitteeMember: document.getElementById('btnAddCommitteeMember'),
+    btnResetCommitteeMembers: document.getElementById('btnResetCommitteeMembers'),
+    btnDoneCommitteeEdit: document.getElementById('btnDoneCommitteeEdit'),
+    committeeDialogueWrap: document.getElementById('committeeDialogueWrap'),
+    committeeAgendaTopic: document.getElementById('committeeAgendaTopic'),
+    committeeDialogueList: document.getElementById('committeeDialogueList'),
+    btnAddDialogue: document.getElementById('btnAddDialogue'),
     agendaSectionHeading: document.getElementById('agendaSectionHeading'),
     agendaGuideBlue: document.getElementById('agendaGuideBlue'),
     agendaCardHeaderActions: document.getElementById('agendaCardHeaderActions'),
@@ -287,6 +329,7 @@
     pvStandardAgendaTable: document.getElementById('pvStandardAgendaTable'),
     pvAgendaBody: document.getElementById('pvAgendaBody'),
     pvElectiveTablesWrap: document.getElementById('pvElectiveTablesWrap'),
+    pvCommitteeDialogueBox: document.getElementById('pvCommitteeDialogueBox'),
     pvPaginatedContainer: document.getElementById('pvPaginatedContainer'),
     a4Document: document.getElementById('a4Document'),
 
@@ -308,6 +351,10 @@
 
   function isElectiveMode() {
     return state.docType === '선택과목 개설 논의 협의록';
+  }
+
+  function isCommitteeDocType() {
+    return state.docType === '학교교육과정 위원회 회의록';
   }
 
   function loadDraftStore() {
@@ -376,6 +423,9 @@
         showApproval: state.showApproval,
         mergeSameOpinion: Boolean(state.mergeSameOpinion),
         docFont: state.docFont || 'pretendard',
+        committeeMembers: Array.isArray(state.committeeMembers) && state.committeeMembers.length > 0
+          ? state.committeeMembers
+          : [...DEFAULT_COMMITTEE_MEMBERS],
       };
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
@@ -413,11 +463,13 @@
     const existing = draftStore.drafts[nextDocType];
     state = buildStateForDocType(nextDocType, existing, userSettings);
     autoFillSettingsOpen = false;
+    committeeEditMode = false;
     saveState();
 
     syncInputsFromState();
     updateElectiveModeUI();
     renderAgendaEditor();
+    renderCommitteeDialogueEditor();
     renderElectiveEditor();
     renderPreview();
   }
@@ -597,6 +649,9 @@
     if (isElectiveMode()) {
       return '선택과목 개설 및 폐강 여부 협의';
     }
+    if (isCommitteeDocType()) {
+      return (state.committeeAgendaTopic || '').trim() || '-';
+    }
     const topics = state.agendas
       .map((item, idx) => {
         const t = (item.topic || '').trim();
@@ -638,6 +693,114 @@
     el.pvAgendaSectionTitle.textContent = elective
       ? '▣ 선택과목 개설 및 폐강 협의 결과'
       : '▣ 협의 안건 및 내용';
+
+    const committee = isCommitteeDocType();
+    if (el.standardAttendeesWrap) el.standardAttendeesWrap.classList.toggle('hidden', committee);
+    if (el.committeeAttendeesWrap) el.committeeAttendeesWrap.classList.toggle('hidden', !committee);
+    if (el.committeeDialogueWrap) el.committeeDialogueWrap.classList.toggle('hidden', !committee);
+    if (el.pvCommitteeDialogueBox) el.pvCommitteeDialogueBox.classList.toggle('hidden', !committee);
+    if (committee) {
+      renderCommitteeAttendees();
+      renderCommitteeDialogueEditor();
+    }
+  }
+
+  function getCommitteeMembersList() {
+    return Array.isArray(state.committeeMembers) && state.committeeMembers.length > 0
+      ? state.committeeMembers
+      : [...DEFAULT_COMMITTEE_MEMBERS];
+  }
+
+  function syncCommitteeAttendeesString() {
+    const members = getCommitteeMembersList();
+    const selectedSet = new Set(Array.isArray(state.selectedCommitteeMembers) ? state.selectedCommitteeMembers : []);
+    const ordered = members.filter((m) => selectedSet.has(m));
+    state.selectedCommitteeMembers = ordered;
+    state.attendees = ordered.join(', ');
+    if (el.attendees) el.attendees.value = state.attendees;
+    if (el.committeeCountBadge) el.committeeCountBadge.textContent = `총 ${ordered.length}명`;
+  }
+
+  function renderCommitteeAttendees() {
+    if (!el.committeeAttendeesWrap || !isCommitteeDocType()) return;
+    const members = getCommitteeMembersList();
+    state.committeeMembers = members;
+    const selectedSet = new Set(Array.isArray(state.selectedCommitteeMembers) ? state.selectedCommitteeMembers : []);
+    syncCommitteeAttendeesString();
+
+    if (el.btnEditCommitteeMembers) {
+      el.btnEditCommitteeMembers.textContent = committeeEditMode ? '✓ 완료' : '✏️ 편집';
+    }
+    if (el.committeeMemberCheckboxes) {
+      el.committeeMemberCheckboxes.classList.toggle('hidden', committeeEditMode);
+      el.committeeMemberCheckboxes.innerHTML = members
+        .map((m) => {
+          const checked = selectedSet.has(m);
+          return `
+            <label class="subject-chip ${checked ? 'checked' : ''}">
+              <input type="checkbox" class="committee-member-checkbox" value="${escapeHtml(m)}" ${checked ? 'checked' : ''} />
+              <span>${escapeHtml(m)}</span>
+            </label>
+          `;
+        })
+        .join('');
+    }
+    if (el.committeeEditBox) {
+      el.committeeEditBox.classList.toggle('hidden', !committeeEditMode);
+    }
+    if (el.committeeEditList && committeeEditMode) {
+      el.committeeEditList.innerHTML = members
+        .map(
+          (m, idx) => `
+          <div class="committee-edit-item">
+            <input type="text" class="committee-edit-input" data-idx="${idx}" value="${escapeHtml(m)}" />
+            <button type="button" class="btn-icon delete committee-delete-btn" data-idx="${idx}" title="삭제">✕</button>
+          </div>
+        `
+        )
+        .join('');
+    }
+  }
+
+  function renderCommitteeDialogueEditor() {
+    if (!el.committeeDialogueList || !isCommitteeDocType()) return;
+    if (el.committeeAgendaTopic) {
+      el.committeeAgendaTopic.value = state.committeeAgendaTopic || '';
+    }
+    if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
+    const members = getCommitteeMembersList();
+
+    el.committeeDialogueList.innerHTML = state.committeeDialogues
+      .map((item, idx) => {
+        const speakerOptions = members.includes(item.speaker) || !item.speaker
+          ? members
+          : [item.speaker, ...members];
+        const optionsHtml = speakerOptions
+          .map(
+            (m) =>
+              `<option value="${escapeHtml(m)}" ${m === item.speaker ? 'selected' : ''}>${escapeHtml(m)}</option>`
+          )
+          .join('');
+        return `
+          <div class="dialogue-row-card" data-idx="${idx}">
+            <select class="dialogue-speaker-select" data-idx="${idx}" aria-label="발언자 선택">
+              ${optionsHtml}
+            </select>
+            <textarea
+              class="dialogue-content-input"
+              data-idx="${idx}"
+              rows="2"
+              placeholder="대화 내용을 입력하세요 (Enter로 줄바꿈)"
+            >${escapeHtml(item.content || '')}</textarea>
+            <div class="dialogue-row-actions">
+              <button type="button" class="btn-icon dialogue-action-btn" data-action="up" data-idx="${idx}" title="위로 이동">▲</button>
+              <button type="button" class="btn-icon dialogue-action-btn" data-action="down" data-idx="${idx}" title="아래로 이동">▼</button>
+              <button type="button" class="btn-icon delete dialogue-action-btn" data-action="delete" data-idx="${idx}" title="삭제">✕</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
   }
 
   function syncInputsFromState() {
@@ -657,6 +820,7 @@
 
     updateElectiveModeUI();
     renderAgendaEditor();
+    renderCommitteeDialogueEditor();
     renderElectiveEditor();
   }
 
@@ -1090,7 +1254,16 @@
     // 협의 개요 표
     el.pvDate.textContent = formatKoreanDate(state.meetingDate, true);
     el.pvLocation.textContent = state.location.trim() || '-';
-    el.pvAttendees.textContent = attendeeList.length > 0 ? attendeeList.join(', ') : '-';
+    if (isCommitteeDocType() && attendeeList.length > 0) {
+      el.pvAttendees.innerHTML = `<div class="pv-sign-list">${attendeeList
+        .map(
+          (name) =>
+            `<span class="pv-sign-slot">${escapeHtml(name)}<span class="pv-sign-space">(인)</span></span>`
+        )
+        .join('')}</div>`;
+    } else {
+      el.pvAttendees.textContent = attendeeList.length > 0 ? attendeeList.join(', ') : '-';
+    }
     el.pvAgendaSummary.textContent = getAgendaSummaryText();
 
     // 3번 표 렌더링 (일반 vs 선택과목)
@@ -1171,6 +1344,30 @@
         if (maxSubjectWidth > 0) {
           el.pvElectiveTablesWrap.style.setProperty('--subject-col-width', `${maxSubjectWidth}px`);
         }
+      }
+    } else if (isCommitteeDocType()) {
+      const topicText = (state.committeeAgendaTopic || '').trim();
+      const topicHtml = topicText
+        ? `<div class="pv-dialogue-agenda"><strong>[안건]</strong> ${escapeHtml(topicText)}</div>`
+        : '';
+      const dialogues = Array.isArray(state.committeeDialogues) ? state.committeeDialogues : [];
+      if (dialogues.length === 0) {
+        el.pvCommitteeDialogueBox.innerHTML =
+          topicHtml + '<p style="margin:0; color:#64748b; text-align:center;">등록된 회의 내용이 없습니다.</p>';
+      } else {
+        el.pvCommitteeDialogueBox.innerHTML =
+          topicHtml +
+          dialogues
+            .map(
+              (item) => `
+            <div class="pv-dialogue-row">
+              <span class="pv-dialogue-speaker">${escapeHtml(item.speaker || '발언자')}</span>
+              <span class="pv-dialogue-sep">:</span>
+              <span class="pv-dialogue-text">${escapeHtml(item.content || '-')}</span>
+            </div>
+          `
+            )
+            .join('');
       }
     } else {
       if (state.agendas.length === 0) {
@@ -1706,6 +1903,249 @@
         saveState();
         renderPreview();
       });
+    });
+
+    // 학교교육과정 위원회 회의록 참석자 선택 / 편집 모드
+    el.committeeMemberCheckboxes?.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('committee-member-checkbox')) return;
+      state.selectedCommitteeMembers = Array.from(
+        el.committeeMemberCheckboxes.querySelectorAll('.committee-member-checkbox:checked')
+      ).map((cb) => cb.value);
+      syncCommitteeAttendeesString();
+      saveState();
+      renderCommitteeAttendees();
+      renderPreview();
+    });
+
+    el.btnToggleAllCommittee?.addEventListener('click', () => {
+      const members = getCommitteeMembersList();
+      const selected = Array.isArray(state.selectedCommitteeMembers) ? state.selectedCommitteeMembers : [];
+      const allSelected = members.length > 0 && selected.length === members.length;
+      state.selectedCommitteeMembers = allSelected ? [] : [...members];
+      syncCommitteeAttendeesString();
+      saveState();
+      renderCommitteeAttendees();
+      renderPreview();
+    });
+
+    el.btnEditCommitteeMembers?.addEventListener('click', () => {
+      committeeEditMode = !committeeEditMode;
+      renderCommitteeAttendees();
+    });
+
+    el.btnDoneCommitteeEdit?.addEventListener('click', () => {
+      committeeEditMode = false;
+      renderCommitteeAttendees();
+    });
+
+    el.btnResetCommitteeMembers?.addEventListener('click', () => {
+      state.committeeMembers = [...DEFAULT_COMMITTEE_MEMBERS];
+      const set = new Set(state.selectedCommitteeMembers || []);
+      state.selectedCommitteeMembers = state.committeeMembers.filter((m) => set.has(m));
+      syncCommitteeAttendeesString();
+      saveUserSettings();
+      saveState();
+      renderCommitteeAttendees();
+      renderPreview();
+      showToast('위원회 참석자 목록을 기본값으로 복원했습니다.');
+    });
+
+    el.btnAddCommitteeMember?.addEventListener('click', () => {
+      const val = (el.inputNewCommitteeMember?.value || '').trim();
+      if (!val) return;
+      const members = getCommitteeMembersList();
+      if (members.includes(val)) {
+        showToast('이미 목록에 있는 참석자입니다.');
+        return;
+      }
+      members.push(val);
+      state.committeeMembers = members;
+      if (!Array.isArray(state.selectedCommitteeMembers)) state.selectedCommitteeMembers = [];
+      state.selectedCommitteeMembers.push(val);
+      el.inputNewCommitteeMember.value = '';
+      syncCommitteeAttendeesString();
+      saveUserSettings();
+      saveState();
+      renderCommitteeAttendees();
+      renderPreview();
+    });
+
+    // 위원회 회의록 대화식 안건/내용 입력
+    el.committeeAgendaTopic?.addEventListener('input', (e) => {
+      state.committeeAgendaTopic = e.target.value;
+      saveState();
+      renderPreview();
+    });
+
+    el.btnAddDialogue?.addEventListener('click', () => {
+      if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
+      const members = getCommitteeMembersList();
+      state.committeeDialogues.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        speaker: members[0] || '교무부장',
+        content: '',
+      });
+      saveState();
+      renderCommitteeDialogueEditor();
+      renderPreview();
+    });
+
+    el.committeeDialogueList?.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('dialogue-speaker-select')) return;
+      const idx = Number(e.target.dataset.idx);
+      if (state.committeeDialogues?.[idx]) {
+        state.committeeDialogues[idx].speaker = e.target.value;
+        saveState();
+        renderPreview();
+      }
+    });
+
+    el.committeeDialogueList?.addEventListener('input', (e) => {
+      if (!e.target.classList.contains('dialogue-content-input')) return;
+      const idx = Number(e.target.dataset.idx);
+      if (state.committeeDialogues?.[idx]) {
+        state.committeeDialogues[idx].content = e.target.value;
+        saveState();
+        renderPreview();
+      }
+    });
+
+    el.committeeDialogueList?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.dialogue-action-btn');
+      if (!btn || !Array.isArray(state.committeeDialogues)) return;
+      const idx = Number(btn.dataset.idx);
+      const action = btn.dataset.action;
+      if (action === 'up' && idx > 0) {
+        [state.committeeDialogues[idx - 1], state.committeeDialogues[idx]] = [
+          state.committeeDialogues[idx],
+          state.committeeDialogues[idx - 1],
+        ];
+      } else if (action === 'down' && idx < state.committeeDialogues.length - 1) {
+        [state.committeeDialogues[idx + 1], state.committeeDialogues[idx]] = [
+          state.committeeDialogues[idx],
+          state.committeeDialogues[idx + 1],
+        ];
+      } else if (action === 'delete') {
+        if (state.committeeDialogues.length <= 1) {
+          showToast('최소 1개의 발언 칸은 유지됩니다.');
+          return;
+        }
+        state.committeeDialogues.splice(idx, 1);
+      }
+      saveState();
+      renderCommitteeDialogueEditor();
+      renderPreview();
+    });
+
+    el.inputNewCommitteeMember?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.btnAddCommitteeMember?.click();
+      }
+    });
+
+    el.committeeEditList?.addEventListener('input', (e) => {
+      if (!e.target.classList.contains('committee-edit-input')) return;
+      const idx = Number(e.target.dataset.idx);
+      const members = getCommitteeMembersList();
+      const oldName = members[idx];
+      const newName = e.target.value.trim();
+      if (!newName || oldName === newName) return;
+      members[idx] = newName;
+      state.committeeMembers = members;
+      if (Array.isArray(state.selectedCommitteeMembers)) {
+        state.selectedCommitteeMembers = state.selectedCommitteeMembers.map((m) =>
+          m === oldName ? newName : m
+        );
+      }
+      syncCommitteeAttendeesString();
+      saveUserSettings();
+      saveState();
+      renderPreview();
+    });
+
+    el.committeeEditList?.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('.committee-delete-btn');
+      if (!delBtn) return;
+      const idx = Number(delBtn.dataset.idx);
+      const members = getCommitteeMembersList();
+      const removed = members.splice(idx, 1)[0];
+      state.committeeMembers = members;
+      if (Array.isArray(state.selectedCommitteeMembers)) {
+        state.selectedCommitteeMembers = state.selectedCommitteeMembers.filter((m) => m !== removed);
+      }
+      syncCommitteeAttendeesString();
+      saveUserSettings();
+      saveState();
+      renderCommitteeAttendees();
+      renderPreview();
+    });
+
+    // 위원회 회의록 대화식 안건/내용 입력
+    el.committeeAgendaTopic?.addEventListener('input', (e) => {
+      state.committeeAgendaTopic = e.target.value;
+      saveState();
+      renderPreview();
+    });
+
+    el.btnAddDialogue?.addEventListener('click', () => {
+      if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
+      const members = getCommitteeMembersList();
+      state.committeeDialogues.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        speaker: members[0] || '교무부장',
+        content: '',
+      });
+      saveState();
+      renderCommitteeDialogueEditor();
+      renderPreview();
+    });
+
+    el.committeeDialogueList?.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('dialogue-speaker-select')) return;
+      const idx = Number(e.target.dataset.idx);
+      if (state.committeeDialogues?.[idx]) {
+        state.committeeDialogues[idx].speaker = e.target.value;
+        saveState();
+        renderPreview();
+      }
+    });
+
+    el.committeeDialogueList?.addEventListener('input', (e) => {
+      if (!e.target.classList.contains('dialogue-content-input')) return;
+      const idx = Number(e.target.dataset.idx);
+      if (state.committeeDialogues?.[idx]) {
+        state.committeeDialogues[idx].content = e.target.value;
+        saveState();
+        renderPreview();
+      }
+    });
+
+    el.committeeDialogueList?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.dialogue-action-btn');
+      if (!btn || !Array.isArray(state.committeeDialogues)) return;
+      const idx = Number(btn.dataset.idx);
+      const action = btn.dataset.action;
+      if (action === 'up' && idx > 0) {
+        [state.committeeDialogues[idx - 1], state.committeeDialogues[idx]] = [
+          state.committeeDialogues[idx],
+          state.committeeDialogues[idx - 1],
+        ];
+      } else if (action === 'down' && idx < state.committeeDialogues.length - 1) {
+        [state.committeeDialogues[idx + 1], state.committeeDialogues[idx]] = [
+          state.committeeDialogues[idx],
+          state.committeeDialogues[idx + 1],
+        ];
+      } else if (action === 'delete') {
+        if (state.committeeDialogues.length <= 1) {
+          showToast('최소 1개의 발언 칸은 유지됩니다.');
+          return;
+        }
+        state.committeeDialogues.splice(idx, 1);
+      }
+      saveState();
+      renderCommitteeDialogueEditor();
+      renderPreview();
     });
 
     el.showApproval.addEventListener('change', (e) => {
@@ -2682,6 +3122,31 @@
             }
           });
         }
+      } else if (isCommitteeDocType()) {
+        const dialogues =
+          Array.isArray(state.committeeDialogues) && state.committeeDialogues.length > 0
+            ? state.committeeDialogues
+            : [{ speaker: '-', content: '등록된 회의 내용이 없습니다.' }];
+
+        dialogues.forEach((item) => {
+          ws.mergeCells(curRow, 1, curRow, 4);
+          ws.mergeCells(curRow, 5, curRow, totalCols);
+          ws.getCell(curRow, 1).value = `${item.speaker || '발언자'} :`;
+          ws.getCell(curRow, 5).value = item.content || '-';
+          applyRangeStyle(curRow, 1, curRow, 4, {
+            font: boldFont,
+            fill: headerFill,
+            border: thinBorder,
+            alignment: { horizontal: 'center', vertical: 'top', wrapText: true },
+          });
+          applyRangeStyle(curRow, 5, curRow, totalCols, {
+            font: baseFont,
+            border: thinBorder,
+            alignment: { horizontal: 'left', vertical: 'top', wrapText: true },
+          });
+          ws.getRow(curRow).height = Math.max(24, estimateLineCount(item.content, 46) * 16 + 6);
+          curRow++;
+        });
       } else {
         ws.mergeCells(curRow, 1, curRow, 2);
         ws.mergeCells(curRow, 3, curRow, 8);

@@ -350,6 +350,193 @@ body {
   padding: 7px 10px;
 }
 
+.committee-attendees-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.committee-label-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.committee-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.committee-edit-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.committee-edit-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.committee-edit-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.committee-edit-item input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.committee-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.committee-add-row input {
+  flex: 1;
+  min-width: 140px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+/* ===== 위원회 대화식 안건/내용 ===== */
+.committee-dialogue-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.committee-dialogue-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.committee-dialogue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialogue-row-card {
+  display: grid;
+  grid-template-columns: 136px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.dialogue-speaker-select {
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dialogue-content-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.dialogue-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.pv-sign-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+}
+
+.pv-sign-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pv-sign-space {
+  display: inline-block;
+  min-width: 26px;
+  text-align: center;
+  color: #64748b;
+  letter-spacing: 0.08em;
+}
+
+.pv-dialogue-box {
+  border: 1px solid #1e293b;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 9.5pt;
+  line-height: 1.65;
+}
+
+.pv-dialogue-agenda {
+  padding-bottom: 7px;
+  border-bottom: 1px solid #cbd5e1;
+  font-size: 9.5pt;
+  color: #0f172a;
+}
+
+.pv-dialogue-row {
+  display: grid;
+  grid-template-columns: minmax(84px, max-content) auto 1fr;
+  gap: 6px;
+  align-items: baseline;
+  padding-bottom: 7px;
+  border-bottom: 1px dashed #e2e8f0;
+}
+
+.pv-dialogue-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.pv-dialogue-speaker {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pv-dialogue-sep {
+  font-weight: 700;
+  color: #334155;
+}
+
+.pv-dialogue-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #0f172a;
+}
+
 .form-group {
   display: flex;
   flex-direction: column;

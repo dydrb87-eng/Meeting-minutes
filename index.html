@@ -15,11 +15,11 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
-  <link rel="stylesheet" href="styles.css?v=202612171945" />
+  <link rel="stylesheet" href="styles.css?v=202612171954" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="app.js?v=202612171945" defer></script>
+  <script src="app.js?v=202612171954" defer></script>
 </head>
 <body>
   <!-- 상단 툴바 (인쇄 시 숨김) -->
@@ -27,7 +27,7 @@
     <div class="header-left">
       <div class="header-title-wrap">
         <h1 class="app-main-title">상지대관령고등학교 교과협의록 작성 프로그램</h1>
-        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_19:45)</span></p>
+        <p class="subtitle"><span id="appVersionDateText">(2026.12.17_19:54)</span></p>
       </div>
     </div>
 
@@ -75,7 +75,7 @@
                 <option value="교과 협의록">교과 협의록</option>
                 <option value="학년 협의록">학년 협의록</option>
                 <option value="부서 업무 협의록">부서 업무 협의록</option>
-                <option value="교육과정 협의록">교육과정 협의록</option>
+                <option value="학교교육과정 위원회 회의록">학교교육과정 위원회 회의록</option>
                 <option value="custom">직접 입력</option>
               </select>
             </div>
@@ -132,15 +132,41 @@
             </div>
 
             <div class="form-group overview-attendees">
-              <label for="attendees" class="attendees-label-row">
-                <span>참석자 <span class="label-hint">(쉼표 구분)</span></span>
-                <span id="attendeeCountBadge" class="badge">총 0명</span>
-              </label>
-              <textarea
-                id="attendees"
-                rows="1"
-                placeholder="예: 임현희, 송용규"
-              ></textarea>
+              <div id="standardAttendeesWrap">
+                <label for="attendees" class="attendees-label-row">
+                  <span>참석자 <span class="label-hint">(쉼표 구분)</span></span>
+                  <span id="attendeeCountBadge" class="badge">총 0명</span>
+                </label>
+                <textarea
+                  id="attendees"
+                  rows="1"
+                  placeholder="예: 임현희, 송용규"
+                ></textarea>
+              </div>
+              <div id="committeeAttendeesWrap" class="committee-attendees-wrap hidden">
+                <div class="attendees-label-row">
+                  <span class="committee-label-title">
+                    참석자 선택
+                    <span id="committeeCountBadge" class="badge">총 0명</span>
+                  </span>
+                  <div class="committee-actions">
+                    <button type="button" id="btnToggleAllCommittee" class="btn-link">전체 선택/해제</button>
+                    <button type="button" id="btnEditCommitteeMembers" class="btn-link">✏️ 편집</button>
+                  </div>
+                </div>
+                <div id="committeeMemberCheckboxes" class="subject-checkbox-grid">
+                  <!-- JS에서 동적 생성 -->
+                </div>
+                <div id="committeeEditBox" class="committee-edit-box hidden">
+                  <div id="committeeEditList" class="committee-edit-list"></div>
+                  <div class="committee-add-row">
+                    <input type="text" id="inputNewCommitteeMember" placeholder="새 참석자 직책/이름 입력" />
+                    <button type="button" id="btnAddCommitteeMember" class="btn btn-sm btn-primary">+ 추가</button>
+                    <button type="button" id="btnResetCommitteeMembers" class="btn btn-sm btn-outline">기본 목록</button>
+                    <button type="button" id="btnDoneCommitteeEdit" class="btn btn-sm btn-secondary">완료</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -164,6 +190,21 @@
           <!-- 일반 협의록용 안건 리스트 -->
           <div id="standardAgendaWrap">
             <div id="agendaList" class="agenda-list">
+              <!-- JS에서 동적 생성 -->
+            </div>
+          </div>
+
+          <!-- 학교교육과정 위원회 회의록 대화식 안건/내용 -->
+          <div id="committeeDialogueWrap" class="committee-dialogue-wrap hidden">
+            <div class="form-group">
+              <label for="committeeAgendaTopic">안건</label>
+              <input type="text" id="committeeAgendaTopic" placeholder="예: 2027학년도 학교교육과정 편제 및 선택과목 개설 심의" />
+            </div>
+            <div class="committee-dialogue-toolbar">
+              <span class="label-hint">발언자를 선택하고 대화 내용을 입력하세요. (예: 교무 : 대화 내용)</span>
+              <button type="button" id="btnAddDialogue" class="btn btn-sm btn-primary">+ 발언 추가</button>
+            </div>
+            <div id="committeeDialogueList" class="committee-dialogue-list">
               <!-- JS에서 동적 생성 -->
             </div>
           </div>
@@ -327,6 +368,11 @@
             <!-- 선택과목 개설 논의 전용 (학년·학기별 표 동적 생성) -->
             <div id="pvElectiveTablesWrap" class="pv-elective-tables-wrap hidden">
               <!-- JS에서 학년·학기별 표 동적 생성 -->
+            </div>
+
+            <!-- 학교교육과정 위원회 회의록 대화식 본문 -->
+            <div id="pvCommitteeDialogueBox" class="pv-dialogue-box hidden">
+              <!-- JS에서 동적 생성 -->
             </div>
           </article>
         </div>

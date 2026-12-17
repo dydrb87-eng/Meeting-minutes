@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = 'minutes_app_draft_v4';
+  const DRAFTS_BY_TYPE_KEY = 'minutes_app_drafts_by_type_v1';
   const SETTINGS_STORAGE_KEY = 'minutes_app_user_settings_v1';
 
   const getTodayISO = () => {
@@ -76,13 +77,15 @@
   };
 
   let autoFillSettingsOpen = false;
+  let draftStore = { activeDocType: '선택과목 개설 논의 협의록', drafts: {} };
 
-  const createDefaultState = () => {
+  const createDefaultState = (docType = '선택과목 개설 논의 협의록') => {
     const today = getTodayISO();
     const term = getSchoolTermDefaults(today);
+    const isElective = docType === '선택과목 개설 논의 협의록';
     const initial = {
-      docType: '선택과목 개설 논의 협의록',
-      subjectName: '국어',
+      docType,
+      subjectName: isElective ? '국어' : '',
       schoolYear: term.schoolYear,
       semester: term.semester,
       docTitle: '',
@@ -91,19 +94,12 @@
       approvalRoles: ['담당', '부장', '교감', ''],
       meetingDate: today,
       location: '교무실',
-      attendees: '임현희, 송용규',
-      agendas: [
-        {
-          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-          topic: '',
-          content: '',
-          decision: '',
-        },
-      ],
+      attendees: isElective ? '임현희, 송용규' : '',
+      agendas: [],
       electiveFileName: '',
       electiveRows: [],
       selectedSubjectGroups: [],
-      useElectiveTemplate: true,
+      useElectiveTemplate: isElective,
       electiveFilters: { grade: '', semester: '', openStatus: '' },
       autoFillConfig: { ...DEFAULT_AUTOFILL_CONFIG },
       mergeSameOpinion: false,
@@ -259,6 +255,8 @@
     attendees: document.getElementById('attendees'),
     attendeeCountBadge: document.getElementById('attendeeCountBadge'),
     agendaSectionHeading: document.getElementById('agendaSectionHeading'),
+    agendaGuideBlue: document.getElementById('agendaGuideBlue'),
+    agendaCardHeaderActions: document.getElementById('agendaCardHeaderActions'),
     btnModeStandard: document.getElementById('btnModeStandard'),
     btnModeElective: document.getElementById('btnModeElective'),
     standardAgendaWrap: document.getElementById('standardAgendaWrap'),
@@ -309,7 +307,55 @@
   };
 
   function isElectiveMode() {
-    return state.docType === '선택과목 개설 논의 협의록' || Boolean(state.useElectiveTemplate);
+    return state.docType === '선택과목 개설 논의 협의록';
+  }
+
+  function loadDraftStore() {
+    try {
+      const raw = localStorage.getItem(DRAFTS_BY_TYPE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          draftStore = {
+            activeDocType: parsed.activeDocType || '선택과목 개설 논의 협의록',
+            drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
+          };
+          return;
+        }
+      }
+      const legacyRaw = localStorage.getItem(STORAGE_KEY);
+      if (legacyRaw) {
+        const legacyParsed = JSON.parse(legacyRaw);
+        const t = legacyParsed?.docType || '선택과목 개설 논의 협의록';
+        draftStore = { activeDocType: t, drafts: { [t]: legacyParsed } };
+      }
+    } catch {
+      draftStore = { activeDocType: '선택과목 개설 논의 협의록', drafts: {} };
+    }
+  }
+
+  function persistDraftStore() {
+    try {
+      localStorage.setItem(DRAFTS_BY_TYPE_KEY, JSON.stringify(draftStore));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function buildStateForDocType(docType, savedDraft, userSettings) {
+    const base = createDefaultState(docType);
+    const parsed = savedDraft && typeof savedDraft === 'object' ? savedDraft : {};
+    return {
+      ...base,
+      ...userSettings,
+      ...parsed,
+      docType,
+      autoFillConfig: {
+        ...DEFAULT_AUTOFILL_CONFIG,
+        ...(userSettings.autoFillConfig || {}),
+        ...(parsed.autoFillConfig || {}),
+      },
+    };
   }
 
   function loadUserSettings() {
@@ -339,40 +385,41 @@
 
   function loadState() {
     const userSettings = loadUserSettings();
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          ...createDefaultState(),
-          ...userSettings,
-          ...parsed,
-          autoFillConfig: {
-            ...DEFAULT_AUTOFILL_CONFIG,
-            ...(userSettings.autoFillConfig || {}),
-            ...(parsed.autoFillConfig || {}),
-          },
-        };
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return {
-      ...createDefaultState(),
-      ...userSettings,
-      autoFillConfig: {
-        ...DEFAULT_AUTOFILL_CONFIG,
-        ...(userSettings.autoFillConfig || {}),
-      },
-    };
+    loadDraftStore();
+    const activeType = draftStore.activeDocType || '선택과목 개설 논의 협의록';
+    const savedForType = draftStore.drafts[activeType];
+    return buildStateForDocType(activeType, savedForType, userSettings);
   }
 
   function saveState() {
     try {
+      const currentType = state.docType || '선택과목 개설 논의 협의록';
+      draftStore.activeDocType = currentType;
+      draftStore.drafts[currentType] = state;
+      persistDraftStore();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore storage errors
     }
+  }
+
+  function switchDocType(nextDocType) {
+    const prevDocType = state.docType || '선택과목 개설 논의 협의록';
+    if (prevDocType === nextDocType) return;
+    draftStore.drafts[prevDocType] = JSON.parse(JSON.stringify(state));
+    draftStore.activeDocType = nextDocType;
+
+    const userSettings = loadUserSettings();
+    const existing = draftStore.drafts[nextDocType];
+    state = buildStateForDocType(nextDocType, existing, userSettings);
+    autoFillSettingsOpen = false;
+    saveState();
+
+    syncInputsFromState();
+    updateElectiveModeUI();
+    renderAgendaEditor();
+    renderElectiveEditor();
+    renderPreview();
   }
 
   function showToast(message) {
@@ -570,19 +617,23 @@
 
   function updateElectiveModeUI() {
     const elective = isElectiveMode();
-    el.standardAgendaWrap.classList.toggle('hidden', elective);
-    el.btnAddAgenda.classList.toggle('hidden', elective);
+    el.standardAgendaWrap.classList.add('hidden');
+    el.btnAddAgenda.classList.add('hidden');
     el.electiveSectionWrap.classList.toggle('hidden', !elective);
-    el.btnModeStandard.classList.toggle('hidden', state.docType === '선택과목 개설 논의 협의록');
-    el.btnModeStandard.classList.toggle('active', !elective);
-    el.btnModeStandard.setAttribute('aria-selected', String(!elective));
+    if (el.agendaGuideBlue) {
+      el.agendaGuideBlue.classList.toggle('hidden', !elective);
+    }
+    if (el.agendaCardHeaderActions) {
+      el.agendaCardHeaderActions.classList.toggle('hidden', !elective);
+    }
+    el.btnModeStandard.classList.add('hidden');
     el.btnModeElective.classList.toggle('active', elective);
     el.btnModeElective.setAttribute('aria-selected', String(elective));
     el.agendaSectionHeading.textContent = elective
       ? '2. 협의 안건 및 내용 (선택과목 개설)'
       : '2. 협의 안건 및 내용';
 
-    el.pvStandardAgendaTable.classList.toggle('hidden', elective);
+    el.pvStandardAgendaTable.classList.add('hidden');
     el.pvElectiveTablesWrap.classList.toggle('hidden', !elective);
     el.pvAgendaSectionTitle.textContent = elective
       ? '▣ 선택과목 개설 및 폐강 협의 결과'
@@ -1584,15 +1635,7 @@
   // ===== 이벤트 바인딩 =====
   function bindEvents() {
     el.docType.addEventListener('change', (e) => {
-      state.docType = e.target.value;
-      if (state.docType === '선택과목 개설 논의 협의록') {
-        state.useElectiveTemplate = true;
-      }
-      updateElectiveModeUI();
-      refreshAutoTitle();
-      saveState();
-      renderElectiveEditor();
-      renderPreview();
+      switchDocType(e.target.value);
     });
 
     el.btnModeStandard.addEventListener('click', () => {
@@ -1941,20 +1984,19 @@
       window.print();
     });
 
-    // 초기화 (사용자 설정값 포함 모든 항목 기본값으로 복원)
+    // 초기화 (현재 선택된 협의록 구분만 기본값으로 복원; 다른 구분의 작업은 독립 유지)
     el.btnReset.addEventListener('click', () => {
-      if (!confirm('작성 중인 내용과 사용자 설정을 모두 기본값으로 초기화할까요?')) return;
-      try {
-        localStorage.removeItem(SETTINGS_STORAGE_KEY);
-      } catch {
-        // ignore storage errors
-      }
+      if (!confirm('현재 선택된 협의록의 작성 내용을 초기화할까요?')) return;
       autoFillSettingsOpen = false;
-      state = createDefaultState();
+      const userSettings = loadUserSettings();
+      state = buildStateForDocType(state.docType || '선택과목 개설 논의 협의록', null, userSettings);
       saveState();
       syncInputsFromState();
+      updateElectiveModeUI();
+      renderAgendaEditor();
+      renderElectiveEditor();
       renderPreview();
-      showToast('모든 입력 내용과 설정을 기본값으로 초기화했습니다.');
+      showToast('현재 협의록을 초기화했습니다.');
     });
 
     // JSON 저장 경로 지정 (IndexedDB에 폴더 핸들 저장)
@@ -2112,9 +2154,11 @@
     const applyImportedJsonText = (rawText) => {
       try {
         const imported = JSON.parse(rawText);
+        const importedType = imported.docType || state.docType || '선택과목 개설 논의 협의록';
         state = {
-          ...createDefaultState(),
+          ...createDefaultState(importedType),
           ...imported,
+          docType: importedType,
           autoFillConfig: {
             ...DEFAULT_AUTOFILL_CONFIG,
             ...(imported.autoFillConfig || {}),
@@ -2124,6 +2168,7 @@
         saveState();
         syncInputsFromState();
         updateElectiveModeUI();
+        renderAgendaEditor();
         renderElectiveEditor();
         renderPreview();
         showToast('저장된 협의록을 불러왔습니다.');

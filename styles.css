@@ -314,11 +314,30 @@ body {
 }
 
 .doc-meta-row-1 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  display: block;
   margin-bottom: 12px;
-  align-items: start;
+}
+
+.doc-type-with-approval {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.doc-type-with-approval select {
+  flex: 1;
+  min-width: 0;
+}
+
+.approval-gear-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.approval-gear-btn.active {
+  background: #eff6ff;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .date-record-bar {

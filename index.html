@@ -15,11 +15,11 @@
     rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Hahmlet:wght@400;600;700&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap"
   />
-  <link rel="stylesheet" href="styles.css?v=202612180920" />
+  <link rel="stylesheet" href="styles.css?v=202612180930" />
   <!-- ExcelJS for styled .xlsx generation & SheetJS for reading .xlsx/.xls/.csv -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="app.js?v=202612180920" defer></script>
+  <script src="app.js?v=202612180930" defer></script>
 </head>
 <body>
   <!-- 상단 툴바 (인쇄 시 숨김) -->
@@ -27,7 +27,7 @@
     <div class="header-left">
       <div class="header-title-wrap">
         <h1 class="app-main-title">상지대관령고등학교 교과협의록 작성 프로그램</h1>
-        <p class="subtitle"><span id="appVersionDateText">(2026.12.18_09:20)</span></p>
+        <p class="subtitle"><span id="appVersionDateText">(2026.12.18_09:30)</span></p>
       </div>
     </div>
 
@@ -73,35 +73,41 @@
           <div class="doc-meta-row-1">
             <div class="form-group">
               <label for="docType">협의록 구분</label>
-              <select id="docType">
-                <option value="선택과목 개설 논의 협의록" selected>선택과목 개설 논의 협의록</option>
-                <option value="교과 협의록">교과 협의록</option>
-                <option value="학년 협의록">학년 협의록</option>
-                <option value="부서 업무 협의록">부서 업무 협의록</option>
-                <option value="학교교육과정위원회 회의록">학교교육과정위원회 회의록</option>
-                <option value="custom">직접 입력</option>
-              </select>
-            </div>
-            <div class="approval-config">
-              <div class="approval-config-head">
-                <label>결재란 구성</label>
-                <div class="committee-actions">
-                  <button type="button" id="btnToggleAllApproval" class="btn-link">전체 선택/해제</button>
-                  <button type="button" id="btnEditApprovalRoles" class="btn-icon-pencil" title="결재란 직위 편집" aria-label="결재란 직위 편집">✏️</button>
-                </div>
+              <div class="doc-type-with-approval">
+                <select id="docType">
+                  <option value="선택과목 개설 논의 협의록" selected>선택과목 개설 논의 협의록</option>
+                  <option value="교과 협의록">교과 협의록</option>
+                  <option value="학년 협의록">학년 협의록</option>
+                  <option value="부서 업무 협의록">부서 업무 협의록</option>
+                  <option value="학교교육과정위원회 회의록">학교교육과정위원회 회의록</option>
+                  <option value="custom">직접 입력</option>
+                </select>
+                <button type="button" id="btnToggleApprovalPanel" class="btn btn-sm btn-outline approval-gear-btn" title="결재란 구성 설정" aria-expanded="false">
+                  결재란 설정 ⚙️
+                </button>
               </div>
-              <div id="approvalRolesGroup">
-                <div id="approvalRoleCheckboxes" class="subject-checkbox-grid">
-                  <!-- JS에서 동적 생성 -->
-                </div>
-                <div id="approvalEditBox" class="committee-edit-box hidden">
-                  <div id="approvalEditList" class="committee-edit-list"></div>
-                  <div class="committee-add-row">
-                    <input type="text" id="inputNewApprovalRole" placeholder="새 직위 입력" />
-                    <button type="button" id="btnAddApprovalRole" class="btn btn-sm btn-primary">+ 추가</button>
-                    <button type="button" id="btnResetApprovalRoles" class="btn btn-sm btn-outline">기본</button>
-                    <button type="button" id="btnDoneApprovalEdit" class="btn btn-sm btn-secondary">완료</button>
-                  </div>
+            </div>
+          </div>
+
+          <div id="approvalSettingsPanel" class="approval-config hidden" style="margin-bottom: 12px;">
+            <div class="approval-config-head">
+              <label>결재란 구성</label>
+              <div class="committee-actions">
+                <button type="button" id="btnToggleAllApproval" class="btn-link">전체 선택/해제</button>
+                <button type="button" id="btnEditApprovalRoles" class="btn-icon-pencil" title="결재란 직위 편집" aria-label="결재란 직위 편집">✏️</button>
+              </div>
+            </div>
+            <div id="approvalRolesGroup">
+              <div id="approvalRoleCheckboxes" class="subject-checkbox-grid">
+                <!-- JS에서 동적 생성 -->
+              </div>
+              <div id="approvalEditBox" class="committee-edit-box hidden">
+                <div id="approvalEditList" class="committee-edit-list"></div>
+                <div class="committee-add-row">
+                  <input type="text" id="inputNewApprovalRole" placeholder="새 직위 입력" />
+                  <button type="button" id="btnAddApprovalRole" class="btn btn-sm btn-primary">+ 추가</button>
+                  <button type="button" id="btnResetApprovalRoles" class="btn btn-sm btn-outline">기본</button>
+                  <button type="button" id="btnDoneApprovalEdit" class="btn btn-sm btn-secondary">완료</button>
                 </div>
               </div>
             </div>
@@ -245,6 +251,10 @@
 
           <!-- 선택과목 개설 논의용 양식 -->
           <div id="electiveSectionWrap" class="elective-wrap hidden">
+            <div class="form-group">
+              <label for="electiveAgendaTopic">안건</label>
+              <input type="text" id="electiveAgendaTopic" placeholder="예: 2027학년도 선택과목 개설 및 폐강 여부 협의" />
+            </div>
             <div class="elective-upload-box" id="electiveUploadBox">
               <div class="elective-upload-info">
                 <strong>과목별 개설·폐강 현황표 업로드</strong>

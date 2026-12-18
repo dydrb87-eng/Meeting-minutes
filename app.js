@@ -125,6 +125,7 @@
       meetingDate: today,
       location: '교무실',
       attendees: isElective ? '임현희, 송용규' : '',
+      electiveAgendaTopic: '',
       committeeMembers: [...DEFAULT_COMMITTEE_MEMBERS],
       selectedCommitteeMembers: [],
       committeeAgendaTopic: '',
@@ -290,6 +291,8 @@
     semester: document.getElementById('semester'),
     meetingRoundGroup: document.getElementById('meetingRoundGroup'),
     meetingRound: document.getElementById('meetingRound'),
+    btnToggleApprovalPanel: document.getElementById('btnToggleApprovalPanel'),
+    approvalSettingsPanel: document.getElementById('approvalSettingsPanel'),
     btnToggleAllApproval: document.getElementById('btnToggleAllApproval'),
     approvalRolesGroup: document.getElementById('approvalRolesGroup'),
     btnEditApprovalRoles: document.getElementById('btnEditApprovalRoles'),
@@ -332,6 +335,7 @@
 
     // 선택과목 개설 논의용 UI
     electiveSectionWrap: document.getElementById('electiveSectionWrap'),
+    electiveAgendaTopic: document.getElementById('electiveAgendaTopic'),
     electiveUploadBox: document.getElementById('electiveUploadBox'),
     inputElectiveExcel: document.getElementById('inputElectiveExcel'),
     electiveFileStatus: document.getElementById('electiveFileStatus'),
@@ -454,6 +458,8 @@
       return String(rec.committeeAgendaTopic || '').trim();
     }
     if (rec.docType === '선택과목 개설 논의 협의록') {
+      const topic = String(rec.electiveAgendaTopic || '').trim();
+      if (topic) return topic;
       const groups = Array.isArray(rec.selectedSubjectGroups) ? rec.selectedSubjectGroups : [];
       if (groups.length > 0) return `선택과목 (${groups.join(', ')})`;
       if (rec.electiveFileName) return rec.electiveFileName;
@@ -933,7 +939,7 @@
 
   function getAgendaSummaryText() {
     if (isElectiveMode()) {
-      return '선택과목 개설 및 폐강 여부 협의';
+      return (state.electiveAgendaTopic || '').trim() || '선택과목 개설 및 폐강 여부 협의';
     }
     if (isCommitteeDocType()) {
       return (state.committeeAgendaTopic || '').trim() || '-';
@@ -1174,6 +1180,7 @@
     el.meetingDate.value = state.meetingDate || '';
     el.location.value = state.location || '';
     el.attendees.value = state.attendees || '';
+    if (el.electiveAgendaTopic) el.electiveAgendaTopic.value = state.electiveAgendaTopic || '';
     applyDocFont(state.docFont || 'pretendard');
 
     updateElectiveModeUI();
@@ -2629,6 +2636,14 @@
       renderPreview();
     });
 
+    el.btnToggleApprovalPanel?.addEventListener('click', () => {
+      if (!el.approvalSettingsPanel) return;
+      const willOpen = el.approvalSettingsPanel.classList.contains('hidden');
+      el.approvalSettingsPanel.classList.toggle('hidden', !willOpen);
+      el.btnToggleApprovalPanel.classList.toggle('active', willOpen);
+      el.btnToggleApprovalPanel.setAttribute('aria-expanded', String(willOpen));
+    });
+
     el.btnToggleAllApproval?.addEventListener('click', () => {
       const options = getApprovalRoleOptionsList();
       const selected = (state.approvalRoles || []).map((r) => String(r || '').trim()).filter(Boolean);
@@ -2778,6 +2793,14 @@
       }
       saveState();
       renderAgendaEditor();
+      renderPreview();
+    });
+
+    // 선택과목 안건 입력
+    el.electiveAgendaTopic?.addEventListener('input', (e) => {
+      state.electiveAgendaTopic = e.target.value;
+      saveState();
+      renderDateRecordSelector();
       renderPreview();
     });
 

@@ -367,7 +367,8 @@ body {
   flex: 1;
   min-width: 0;
   font-weight: 600;
-  font-family: 'D2Coding', 'NanumGothicCoding', 'Consolas', 'Courier New', monospace;
+  font-family: 'Pretendard', 'Malgun Gothic', '맑은 고딕', sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
 }
 

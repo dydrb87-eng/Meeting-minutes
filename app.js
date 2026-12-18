@@ -704,14 +704,15 @@
     const maxTitleWidth =
       currentType === '학교교육과정위원회 회의록'
         ? Math.max(
-            34,
+            36,
             ...dates.map((d) => {
               const rec = d === bucket.activeDate ? state : bucket.records[d];
-              return getDisplayWidth(getSingleLineTitle(rec));
+              return getDisplayWidth(getSingleLineTitle(rec)) + 2;
             })
           )
         : 0;
 
+    const sep = '\u00A0\u00A0\u00A0|\u00A0\u00A0\u00A0';
     el.dateRecordSelect.innerHTML = dates
       .map((d) => {
         const rec = d === bucket.activeDate ? state : bucket.records[d];
@@ -719,9 +720,9 @@
         let label;
         if (currentType === '학교교육과정위원회 회의록') {
           const titlePart = padDisplayRight(getSingleLineTitle(rec), maxTitleWidth);
-          label = `${padDisplayRight(d, 10)}\u00A0|\u00A0${titlePart}\u00A0|\u00A0${topic}`;
+          label = `${padDisplayRight(d, 10)}${sep}${titlePart}${sep}${topic}`;
         } else {
-          label = `${padDisplayRight(d, 10)}\u00A0|\u00A0${topic}`;
+          label = `${padDisplayRight(d, 10)}${sep}${topic}`;
         }
         return `<option value="${escapeHtml(d)}" ${d === bucket.activeDate ? 'selected' : ''}>${escapeHtml(label)}</option>`;
       })

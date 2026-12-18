@@ -641,6 +641,76 @@ body {
   font-weight: 600;
 }
 
+.dialogue-speaker-combobox {
+  position: relative;
+  width: 100%;
+}
+
+.dialogue-speaker-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.dialogue-speaker-input {
+  width: 100%;
+  padding: 6px 24px 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ffffff;
+}
+
+.dialogue-speaker-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+  line-height: 1;
+}
+
+.dialogue-speaker-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+  z-index: 40;
+  padding: 3px;
+}
+
+.dialogue-speaker-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #0f172a;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.dialogue-speaker-option:hover,
+.dialogue-speaker-option.active {
+  background: #eff6ff;
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .dialogue-content-input {
   width: 100%;
   min-height: 36px;

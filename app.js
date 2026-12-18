@@ -1183,14 +1183,31 @@
         if (item.speaker && !speakerOptions.includes(item.speaker)) {
           speakerOptions = [item.speaker, ...speakerOptions];
         }
-        const optionsHtml = speakerOptions
-          .map((m) => `<option value="${escapeHtml(m)}" ${m === item.speaker ? 'selected' : ''}>${escapeHtml(m)}</option>`)
+        const optionsMenuHtml = speakerOptions
+          .map(
+            (m, optIdx) =>
+              `<button type="button" class="dialogue-speaker-option${optIdx === 0 ? ' active' : ''}" data-value="${escapeHtml(m)}">${escapeHtml(m)}</button>`
+          )
           .join('');
         return `
           <div class="dialogue-row-card" data-idx="${idx}">
-            <select class="dialogue-speaker-select" data-idx="${idx}" aria-label="발언자 선택">
-              ${optionsHtml}
-            </select>
+            <div class="dialogue-speaker-combobox" data-idx="${idx}">
+              <div class="dialogue-speaker-input-wrap">
+                <input
+                  type="text"
+                  class="dialogue-speaker-input"
+                  data-idx="${idx}"
+                  value="${escapeHtml(item.speaker || '')}"
+                  placeholder="발언자 입력/선택"
+                  aria-label="발언자 입력 또는 선택"
+                  autocomplete="off"
+                />
+                <button type="button" class="dialogue-speaker-toggle" data-idx="${idx}" tabindex="-1" aria-label="발언자 목록 열기">▾</button>
+              </div>
+              <div class="dialogue-speaker-menu hidden" data-idx="${idx}">
+                ${optionsMenuHtml}
+              </div>
+            </div>
             <textarea
               class="dialogue-content-input"
               data-idx="${idx}"
@@ -2599,6 +2616,44 @@
       }
     });
 
+    const getSpeakerOptionsForRow = (idx) => {
+      const checkedMembers = getSelectedCommitteeMembers();
+      const opts = [...checkedMembers];
+      if (!opts.includes('모두')) opts.push('모두');
+      const cur = state.committeeDialogues?.[idx]?.speaker;
+      if (cur && !opts.includes(cur)) opts.unshift(cur);
+      return opts;
+    };
+
+    const renderSpeakerMenu = (combobox, queryText, showAll = false) => {
+      const idx = Number(combobox.dataset.idx);
+      const menu = combobox.querySelector('.dialogue-speaker-menu');
+      if (!menu) return;
+      const opts = getSpeakerOptionsForRow(idx);
+      const q = String(queryText || '').trim().toLowerCase();
+      const filtered = showAll || !q ? opts : opts.filter((m) => m.toLowerCase().includes(q));
+      const list = filtered.length > 0 ? filtered : opts;
+      menu.innerHTML = list
+        .map(
+          (m, i) =>
+            `<button type="button" class="dialogue-speaker-option${i === 0 ? ' active' : ''}" data-value="${escapeHtml(m)}">${escapeHtml(m)}</button>`
+        )
+        .join('');
+    };
+
+    const closeAllSpeakerMenus = (exceptMenu = null) => {
+      el.committeeDialogueList?.querySelectorAll('.dialogue-speaker-menu').forEach((m) => {
+        if (m !== exceptMenu) m.classList.add('hidden');
+      });
+    };
+
+    const commitSpeakerSelection = (idx, speakerVal) => {
+      if (!state.committeeDialogues?.[idx]) return;
+      state.committeeDialogues[idx].speaker = speakerVal;
+      saveState();
+      renderPreview();
+    };
+
     const addDialogueRowAndFocus = () => {
       if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
       const checkedMembers = getSelectedCommitteeMembers();
@@ -2611,10 +2666,13 @@
       renderCommitteeDialogueEditor();
       renderPreview();
       const newIdx = state.committeeDialogues.length - 1;
-      const newSpeakerSelect = el.committeeDialogueList?.querySelector(
-        `.dialogue-speaker-select[data-idx="${newIdx}"]`
+      const newSpeakerInput = el.committeeDialogueList?.querySelector(
+        `.dialogue-speaker-input[data-idx="${newIdx}"]`
       );
-      if (newSpeakerSelect) newSpeakerSelect.focus();
+      if (newSpeakerInput) {
+        newSpeakerInput.focus();
+        newSpeakerInput.select();
+      }
     };
 
     el.btnAddDialogue?.addEventListener('click', addDialogueRowAndFocus);
@@ -2627,17 +2685,88 @@
       }
     });
 
-    el.committeeDialogueList?.addEventListener('change', (e) => {
-      if (!e.target.classList.contains('dialogue-speaker-select')) return;
+    el.committeeDialogueList?.addEventListener('focusin', (e) => {
+      if (!e.target.classList.contains('dialogue-speaker-input')) return;
+      const combobox = e.target.closest('.dialogue-speaker-combobox');
+      if (!combobox) return;
+      const menu = combobox.querySelector('.dialogue-speaker-menu');
+      closeAllSpeakerMenus(menu);
+      renderSpeakerMenu(combobox, '', true);
+      menu?.classList.remove('hidden');
+      e.target.select();
+    });
+
+    el.committeeDialogueList?.addEventListener('focusout', (e) => {
+      if (!e.target.classList.contains('dialogue-speaker-input')) return;
+      const combobox = e.target.closest('.dialogue-speaker-combobox');
+      if (!combobox) return;
+      setTimeout(() => {
+        if (!combobox.contains(document.activeElement)) {
+          const menu = combobox.querySelector('.dialogue-speaker-menu');
+          menu?.classList.add('hidden');
+        }
+      }, 120);
+    });
+
+    el.committeeDialogueList?.addEventListener('keydown', (e) => {
+      if (!e.target.classList.contains('dialogue-speaker-input')) return;
+      const combobox = e.target.closest('.dialogue-speaker-combobox');
+      const menu = combobox?.querySelector('.dialogue-speaker-menu');
       const idx = Number(e.target.dataset.idx);
-      if (state.committeeDialogues?.[idx]) {
-        state.committeeDialogues[idx].speaker = e.target.value;
-        saveState();
-        renderPreview();
+      if (!combobox || !menu) return;
+
+      const options = Array.from(menu.querySelectorAll('.dialogue-speaker-option'));
+      const activeIdx = options.findIndex((o) => o.classList.contains('active'));
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        menu.classList.remove('hidden');
+        const nextIdx = options.length > 0 ? (activeIdx + 1) % options.length : -1;
+        options.forEach((o, i) => o.classList.toggle('active', i === nextIdx));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        menu.classList.remove('hidden');
+        const prevIdx = options.length > 0 ? (activeIdx - 1 + options.length) % options.length : -1;
+        options.forEach((o, i) => o.classList.toggle('active', i === prevIdx));
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        const activeOpt = options[activeIdx >= 0 ? activeIdx : 0];
+        if (activeOpt && !menu.classList.contains('hidden')) {
+          const chosen = activeOpt.dataset.value;
+          e.target.value = chosen;
+          commitSpeakerSelection(idx, chosen);
+          menu.classList.add('hidden');
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const contentArea = el.committeeDialogueList?.querySelector(
+              `.dialogue-content-input[data-idx="${idx}"]`
+            );
+            contentArea?.focus();
+          }
+        }
+      } else if (e.key === 'Escape') {
+        menu.classList.add('hidden');
       }
     });
 
     el.committeeDialogueList?.addEventListener('input', (e) => {
+      if (e.target.classList.contains('dialogue-speaker-input')) {
+        const combobox = e.target.closest('.dialogue-speaker-combobox');
+        const idx = Number(e.target.dataset.idx);
+        const val = e.target.value;
+        if (combobox) {
+          renderSpeakerMenu(combobox, val, false);
+          combobox.querySelector('.dialogue-speaker-menu')?.classList.remove('hidden');
+          const firstMatch = combobox.querySelector('.dialogue-speaker-option.active');
+          const opts = getSpeakerOptionsForRow(idx);
+          const q = val.trim().toLowerCase();
+          if (q && firstMatch && opts.some((m) => m.toLowerCase().includes(q))) {
+            commitSpeakerSelection(idx, firstMatch.dataset.value);
+          } else {
+            commitSpeakerSelection(idx, val.trim());
+          }
+        }
+        return;
+      }
       if (!e.target.classList.contains('dialogue-content-input')) return;
       const idx = Number(e.target.dataset.idx);
       if (state.committeeDialogues?.[idx]) {
@@ -2645,6 +2774,37 @@
         state.committeeDialogues[idx].isAutoOpening = false;
         saveState();
         renderPreview();
+      }
+    });
+
+    el.committeeDialogueList?.addEventListener('mousedown', (e) => {
+      const optBtn = e.target.closest('.dialogue-speaker-option');
+      if (optBtn) {
+        e.preventDefault();
+        const combobox = optBtn.closest('.dialogue-speaker-combobox');
+        const idx = Number(combobox?.dataset.idx);
+        const input = combobox?.querySelector('.dialogue-speaker-input');
+        const val = optBtn.dataset.value;
+        if (input) input.value = val;
+        commitSpeakerSelection(idx, val);
+        combobox?.querySelector('.dialogue-speaker-menu')?.classList.add('hidden');
+        el.committeeDialogueList?.querySelector(`.dialogue-content-input[data-idx="${idx}"]`)?.focus();
+        return;
+      }
+      const toggleBtn = e.target.closest('.dialogue-speaker-toggle');
+      if (toggleBtn) {
+        e.preventDefault();
+        const combobox = toggleBtn.closest('.dialogue-speaker-combobox');
+        const menu = combobox?.querySelector('.dialogue-speaker-menu');
+        const input = combobox?.querySelector('.dialogue-speaker-input');
+        if (!menu) return;
+        const isHidden = menu.classList.contains('hidden');
+        closeAllSpeakerMenus();
+        if (isHidden) {
+          renderSpeakerMenu(combobox, '', true);
+          menu.classList.remove('hidden');
+          input?.focus();
+        }
       }
     });
 

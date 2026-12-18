@@ -675,16 +675,54 @@
     }
   }
 
+  function getDisplayWidth(str) {
+    let w = 0;
+    for (const ch of String(str || '')) {
+      w += /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u4E00-\u9FFF]/.test(ch) ? 2 : 1;
+    }
+    return w;
+  }
+
+  function padDisplayRight(str, targetWidth) {
+    const s = String(str || '');
+    const w = getDisplayWidth(s);
+    if (w >= targetWidth) return s;
+    return s + '\u00A0'.repeat(targetWidth - w);
+  }
+
   function renderDateRecordSelector() {
     if (!el.dateRecordSelect) return;
     const currentType = state.docType || '선택과목 개설 논의 협의록';
     const bucket = ensureTypeRecords(currentType);
     const dates = Object.keys(bucket.records).sort((a, b) => b.localeCompare(a));
+
+    const getSingleLineTitle = (rec) => {
+      const raw = (rec && rec.docTitle) || buildDocTitle(rec || state);
+      return String(raw || '').replace(/\s*\n\s*/g, ' ').trim();
+    };
+
+    const maxTitleWidth =
+      currentType === '학교교육과정위원회 회의록'
+        ? Math.max(
+            34,
+            ...dates.map((d) => {
+              const rec = d === bucket.activeDate ? state : bucket.records[d];
+              return getDisplayWidth(getSingleLineTitle(rec));
+            })
+          )
+        : 0;
+
     el.dateRecordSelect.innerHTML = dates
       .map((d) => {
         const rec = d === bucket.activeDate ? state : bucket.records[d];
-        const topic = getRecordAgendaLabel(rec);
-        const label = topic ? `${d} | ${topic}` : `${d} (안건 미입력)`;
+        const topic = getRecordAgendaLabel(rec) || '(안건 미입력)';
+        let label;
+        if (currentType === '학교교육과정위원회 회의록') {
+          const titlePart = padDisplayRight(getSingleLineTitle(rec), maxTitleWidth);
+          label = `${padDisplayRight(d, 10)}\u00A0|\u00A0${titlePart}\u00A0|\u00A0${topic}`;
+        } else {
+          label = `${padDisplayRight(d, 10)}\u00A0|\u00A0${topic}`;
+        }
         return `<option value="${escapeHtml(d)}" ${d === bucket.activeDate ? 'selected' : ''}>${escapeHtml(label)}</option>`;
       })
       .join('');
@@ -2345,6 +2383,7 @@
           syncAutoOpeningDialogue();
         }
         saveState();
+        renderDateRecordSelector();
         renderPreview();
       });
     });

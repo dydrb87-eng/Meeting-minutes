@@ -367,6 +367,8 @@ body {
   flex: 1;
   min-width: 0;
   font-weight: 600;
+  font-family: 'D2Coding', 'NanumGothicCoding', 'Consolas', 'Courier New', monospace;
+  font-size: 12px;
 }
 
 .date-add-picker {

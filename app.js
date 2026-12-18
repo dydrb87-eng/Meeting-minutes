@@ -1,6 +1,7 @@
 (() => {
   const STORAGE_KEY = 'minutes_app_draft_v4';
-  const DRAFTS_BY_TYPE_KEY = 'minutes_app_drafts_by_type_v1';
+  const LEGACY_DRAFTS_V1_KEY = 'minutes_app_drafts_by_type_v1';
+  const DRAFTS_BY_TYPE_KEY = 'minutes_app_drafts_by_type_v2';
   const SETTINGS_STORAGE_KEY = 'minutes_app_user_settings_v1';
 
   const getTodayISO = () => {
@@ -104,7 +105,7 @@
   let approvalEditMode = false;
   let isAdminMode = false;
   const ADMIN_PASS_CODE = [48, 48, 48, 49];
-  let draftStore = { activeDocType: '선택과목 개설 논의 협의록', drafts: {} };
+  let draftStore = { activeDocType: '선택과목 개설 논의 협의록', configsByType: {}, recordsByType: {} };
 
   const createDefaultState = (docType = '선택과목 개설 논의 협의록') => {
     const today = getTodayISO();
@@ -280,6 +281,10 @@
   // DOM 요소 캐싱
   const el = {
     docType: document.getElementById('docType'),
+    dateRecordSelect: document.getElementById('dateRecordSelect'),
+    inputNewDateRecord: document.getElementById('inputNewDateRecord'),
+    btnAddNewDateRecord: document.getElementById('btnAddNewDateRecord'),
+    btnDeleteDateRecord: document.getElementById('btnDeleteDateRecord'),
     schoolYear: document.getElementById('schoolYear'),
     semesterGroup: document.getElementById('semesterGroup'),
     semester: document.getElementById('semester'),
@@ -389,39 +394,176 @@
     return `지금부터 제${roundNum}회 학교교육과정위원회 회의를 시작하겠습니다. 안건은 '${topic}'입니다.`;
   }
 
+  function getDefaultTypeConfig() {
+    return {
+      showApproval: true,
+      approvalRoleOptions: [...DEFAULT_APPROVAL_ROLE_OPTIONS],
+      approvalRoles: ['담당', '부장', '교감', '교장'],
+      committeeMembers: [...DEFAULT_COMMITTEE_MEMBERS],
+    };
+  }
+
+  function getTypeConfig(docType) {
+    const t = docType || '선택과목 개설 논의 협의록';
+    if (!draftStore.configsByType || typeof draftStore.configsByType !== 'object') {
+      draftStore.configsByType = {};
+    }
+    const existing = draftStore.configsByType[t];
+    const def = getDefaultTypeConfig();
+    if (!existing || typeof existing !== 'object') {
+      draftStore.configsByType[t] = def;
+      return def;
+    }
+    return {
+      showApproval: existing.showApproval !== undefined ? existing.showApproval : def.showApproval,
+      approvalRoleOptions:
+        Array.isArray(existing.approvalRoleOptions) && existing.approvalRoleOptions.length > 0
+          ? existing.approvalRoleOptions
+          : def.approvalRoleOptions,
+      approvalRoles: Array.isArray(existing.approvalRoles) ? existing.approvalRoles : def.approvalRoles,
+      committeeMembers:
+        Array.isArray(existing.committeeMembers) && existing.committeeMembers.length > 0
+          ? existing.committeeMembers
+          : def.committeeMembers,
+    };
+  }
+
+  function saveTypeConfig(docType = state.docType) {
+    const t = docType || '선택과목 개설 논의 협의록';
+    if (!draftStore.configsByType || typeof draftStore.configsByType !== 'object') {
+      draftStore.configsByType = {};
+    }
+    draftStore.configsByType[t] = {
+      showApproval: Boolean(state.showApproval),
+      approvalRoleOptions:
+        Array.isArray(state.approvalRoleOptions) && state.approvalRoleOptions.length > 0
+          ? [...state.approvalRoleOptions]
+          : [...DEFAULT_APPROVAL_ROLE_OPTIONS],
+      approvalRoles: Array.isArray(state.approvalRoles) ? [...state.approvalRoles] : [],
+      committeeMembers:
+        Array.isArray(state.committeeMembers) && state.committeeMembers.length > 0
+          ? [...state.committeeMembers]
+          : [...DEFAULT_COMMITTEE_MEMBERS],
+    };
+    persistDraftStore();
+  }
+
+  function getRecordAgendaLabel(rec) {
+    if (!rec || typeof rec !== 'object') return '';
+    if (rec.docType === '학교교육과정위원회 회의록') {
+      return String(rec.committeeAgendaTopic || '').trim();
+    }
+    if (rec.docType === '선택과목 개설 논의 협의록') {
+      const groups = Array.isArray(rec.selectedSubjectGroups) ? rec.selectedSubjectGroups : [];
+      if (groups.length > 0) return `선택과목 (${groups.join(', ')})`;
+      if (rec.electiveFileName) return rec.electiveFileName;
+      return '';
+    }
+    if (Array.isArray(rec.agendas) && rec.agendas.length > 0) {
+      return String(rec.agendas[0]?.topic || '').trim();
+    }
+    return '';
+  }
+
+  function ensureTypeRecords(docType) {
+    const t = docType || '선택과목 개설 논의 협의록';
+    if (!draftStore.recordsByType || typeof draftStore.recordsByType !== 'object') {
+      draftStore.recordsByType = {};
+    }
+    let bucket = draftStore.recordsByType[t];
+    if (!bucket || typeof bucket !== 'object' || !bucket.records || typeof bucket.records !== 'object') {
+      const today = getTodayISO();
+      bucket = { activeDate: today, records: {} };
+      draftStore.recordsByType[t] = bucket;
+    }
+    const keys = Object.keys(bucket.records);
+    if (keys.length === 0) {
+      const d = bucket.activeDate || getTodayISO();
+      bucket.activeDate = d;
+      bucket.records[d] = buildStateForDocType(t, null, loadUserSettings(), d);
+    } else if (!bucket.activeDate || !bucket.records[bucket.activeDate]) {
+      bucket.activeDate = keys.sort((a, b) => b.localeCompare(a))[0];
+    }
+    return bucket;
+  }
+
   function loadDraftStore() {
     try {
-      const raw = localStorage.getItem(DRAFTS_BY_TYPE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
+      const rawV2 = localStorage.getItem(DRAFTS_BY_TYPE_KEY);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
         if (parsed && typeof parsed === 'object') {
-          const drafts = parsed.drafts && typeof parsed.drafts === 'object' ? { ...parsed.drafts } : {};
-          if (drafts['학교교육과정 위원회 회의록'] && !drafts['학교교육과정위원회 회의록']) {
-            drafts['학교교육과정위원회 회의록'] = {
-              ...drafts['학교교육과정 위원회 회의록'],
-              docType: '학교교육과정위원회 회의록',
-            };
-            delete drafts['학교교육과정 위원회 회의록'];
-          }
-          const activeDocType =
-            parsed.activeDocType === '학교교육과정 위원회 회의록'
-              ? '학교교육과정위원회 회의록'
-              : parsed.activeDocType || '선택과목 개설 논의 협의록';
           draftStore = {
-            activeDocType,
-            drafts,
+            activeDocType: parsed.activeDocType || '선택과목 개설 논의 협의록',
+            configsByType: parsed.configsByType && typeof parsed.configsByType === 'object' ? parsed.configsByType : {},
+            recordsByType: parsed.recordsByType && typeof parsed.recordsByType === 'object' ? parsed.recordsByType : {},
           };
           return;
         }
       }
+
+      // v1 또는 레거시 저장소에서 자동 마이그레이션
+      const userSettings = loadUserSettings();
+      const rawV1 = localStorage.getItem(LEGACY_DRAFTS_V1_KEY);
+      if (rawV1) {
+        const parsedV1 = JSON.parse(rawV1);
+        const drafts = parsedV1?.drafts && typeof parsedV1.drafts === 'object' ? parsedV1.drafts : {};
+        const configsByType = {};
+        const recordsByType = {};
+        Object.entries(drafts).forEach(([rawType, draft]) => {
+          const normType =
+            rawType === '학교교육과정 위원회 회의록' ? '학교교육과정위원회 회의록' : rawType;
+          if (!draft || typeof draft !== 'object') return;
+          const dateKey = draft.meetingDate || getTodayISO();
+          configsByType[normType] = {
+            showApproval: draft.showApproval !== undefined ? draft.showApproval : true,
+            approvalRoleOptions:
+              Array.isArray(draft.approvalRoleOptions) && draft.approvalRoleOptions.length > 0
+                ? draft.approvalRoleOptions
+                : Array.isArray(userSettings.approvalRoleOptions) && userSettings.approvalRoleOptions.length > 0
+                  ? userSettings.approvalRoleOptions
+                  : [...DEFAULT_APPROVAL_ROLE_OPTIONS],
+            approvalRoles: Array.isArray(draft.approvalRoles)
+              ? draft.approvalRoles
+              : Array.isArray(userSettings.approvalRoles)
+                ? userSettings.approvalRoles
+                : ['담당', '부장', '교감', '교장'],
+            committeeMembers:
+              Array.isArray(draft.committeeMembers) && draft.committeeMembers.length > 0
+                ? draft.committeeMembers
+                : Array.isArray(userSettings.committeeMembers) && userSettings.committeeMembers.length > 0
+                  ? userSettings.committeeMembers
+                  : [...DEFAULT_COMMITTEE_MEMBERS],
+          };
+          recordsByType[normType] = {
+            activeDate: dateKey,
+            records: {
+              [dateKey]: { ...draft, docType: normType, meetingDate: dateKey },
+            },
+          };
+        });
+        const activeDocType =
+          parsedV1?.activeDocType === '학교교육과정 위원회 회의록'
+            ? '학교교육과정위원회 회의록'
+            : parsedV1?.activeDocType || '선택과목 개설 논의 협의록';
+        draftStore = { activeDocType, configsByType, recordsByType };
+        persistDraftStore();
+        return;
+      }
+
       const legacyRaw = localStorage.getItem(STORAGE_KEY);
       if (legacyRaw) {
         const legacyParsed = JSON.parse(legacyRaw);
         const t = legacyParsed?.docType || '선택과목 개설 논의 협의록';
-        draftStore = { activeDocType: t, drafts: { [t]: legacyParsed } };
+        const d = legacyParsed?.meetingDate || getTodayISO();
+        draftStore = {
+          activeDocType: t,
+          configsByType: {},
+          recordsByType: { [t]: { activeDate: d, records: { [d]: legacyParsed } } },
+        };
       }
     } catch {
-      draftStore = { activeDocType: '선택과목 개설 논의 협의록', drafts: {} };
+      draftStore = { activeDocType: '선택과목 개설 논의 협의록', configsByType: {}, recordsByType: {} };
     }
   }
 
@@ -433,29 +575,34 @@
     }
   }
 
-  function buildStateForDocType(docType, savedDraft, userSettings) {
+  function buildStateForDocType(docType, savedDraft, userSettings, targetDate) {
     const base = createDefaultState(docType);
     const parsed = savedDraft && typeof savedDraft === 'object' ? savedDraft : {};
+    const typeCfg = getTypeConfig(docType);
+    const dateStr = targetDate || parsed.meetingDate || base.meetingDate;
+    const term = getSchoolTermDefaults(dateStr);
     const merged = {
       ...base,
       ...userSettings,
       ...parsed,
       docType,
-      // 결재란 구성은 모든 협의록 구분에 공통 적용
-      showApproval:
-        userSettings.showApproval !== undefined ? userSettings.showApproval : base.showApproval,
-      approvalRoleOptions:
-        Array.isArray(userSettings.approvalRoleOptions) && userSettings.approvalRoleOptions.length > 0
-          ? userSettings.approvalRoleOptions
-          : base.approvalRoleOptions,
-      approvalRoles:
-        Array.isArray(userSettings.approvalRoles) ? userSettings.approvalRoles : base.approvalRoles,
+      meetingDate: dateStr,
+      schoolYear: parsed.schoolYear || term.schoolYear,
+      semester: parsed.semester || term.semester,
+      // 결재란 구성 및 참석자 후보 목록은 해당 '협의록 구분'의 기본 틀을 유지
+      showApproval: typeCfg.showApproval,
+      approvalRoleOptions: [...typeCfg.approvalRoleOptions],
+      approvalRoles: [...typeCfg.approvalRoles],
+      committeeMembers: [...typeCfg.committeeMembers],
       autoFillConfig: {
         ...DEFAULT_AUTOFILL_CONFIG,
         ...(userSettings.autoFillConfig || {}),
         ...(parsed.autoFillConfig || {}),
       },
     };
+    if (!parsed.docTitle) {
+      merged.docTitle = buildDocTitle(merged);
+    }
     if (
       docType === '선택과목 개설 논의 협의록' &&
       typeof merged.docTitle === 'string' &&
@@ -501,15 +648,20 @@
     const userSettings = loadUserSettings();
     loadDraftStore();
     const activeType = draftStore.activeDocType || '선택과목 개설 논의 협의록';
-    const savedForType = draftStore.drafts[activeType];
-    return buildStateForDocType(activeType, savedForType, userSettings);
+    const bucket = ensureTypeRecords(activeType);
+    const activeDate = bucket.activeDate;
+    return buildStateForDocType(activeType, bucket.records[activeDate], userSettings, activeDate);
   }
 
   function saveState() {
     try {
       const currentType = state.docType || '선택과목 개설 논의 협의록';
+      const bucket = ensureTypeRecords(currentType);
+      const dateKey = bucket.activeDate || state.meetingDate || getTodayISO();
+      bucket.activeDate = dateKey;
+      bucket.records[dateKey] = state;
       draftStore.activeDocType = currentType;
-      draftStore.drafts[currentType] = state;
+      saveTypeConfig(currentType);
       persistDraftStore();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -517,15 +669,84 @@
     }
   }
 
+  function renderDateRecordSelector() {
+    if (!el.dateRecordSelect) return;
+    const currentType = state.docType || '선택과목 개설 논의 협의록';
+    const bucket = ensureTypeRecords(currentType);
+    const dates = Object.keys(bucket.records).sort((a, b) => b.localeCompare(a));
+    el.dateRecordSelect.innerHTML = dates
+      .map((d) => {
+        const rec = d === bucket.activeDate ? state : bucket.records[d];
+        const topic = getRecordAgendaLabel(rec);
+        const label = topic ? `${d} | ${topic}` : `${d} (안건 미입력)`;
+        return `<option value="${escapeHtml(d)}" ${d === bucket.activeDate ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      })
+      .join('');
+    if (el.inputNewDateRecord) {
+      el.inputNewDateRecord.value = bucket.activeDate || getTodayISO();
+    }
+  }
+
+  function switchDateRecord(nextDate) {
+    const currentType = state.docType || '선택과목 개설 논의 협의록';
+    const bucket = ensureTypeRecords(currentType);
+    if (!nextDate || !bucket.records[nextDate]) return;
+    bucket.records[bucket.activeDate] = JSON.parse(JSON.stringify(state));
+    bucket.activeDate = nextDate;
+    state = buildStateForDocType(currentType, bucket.records[nextDate], loadUserSettings(), nextDate);
+    autoFillSettingsOpen = false;
+    committeeEditMode = false;
+    approvalEditMode = false;
+    saveState();
+
+    syncInputsFromState();
+    updateElectiveModeUI();
+    renderAgendaEditor();
+    renderCommitteeDialogueEditor();
+    renderElectiveEditor();
+    renderPreview();
+  }
+
+  function createOrSelectDateRecord(pickedDate) {
+    if (!pickedDate) return;
+    const currentType = state.docType || '선택과목 개설 논의 협의록';
+    const bucket = ensureTypeRecords(currentType);
+    bucket.records[bucket.activeDate] = JSON.parse(JSON.stringify(state));
+
+    if (bucket.records[pickedDate]) {
+      bucket.activeDate = pickedDate;
+      state = buildStateForDocType(currentType, bucket.records[pickedDate], loadUserSettings(), pickedDate);
+      showToast(`${pickedDate} 기존 협의록을 불러왔습니다.`);
+    } else {
+      bucket.activeDate = pickedDate;
+      state = buildStateForDocType(currentType, null, loadUserSettings(), pickedDate);
+      bucket.records[pickedDate] = state;
+      showToast(`새 날짜(${pickedDate}) 협의록을 생성했습니다.`);
+    }
+    autoFillSettingsOpen = false;
+    committeeEditMode = false;
+    approvalEditMode = false;
+    saveState();
+
+    syncInputsFromState();
+    updateElectiveModeUI();
+    renderAgendaEditor();
+    renderCommitteeDialogueEditor();
+    renderElectiveEditor();
+    renderPreview();
+  }
+
   function switchDocType(nextDocType) {
     const prevDocType = state.docType || '선택과목 개설 논의 협의록';
     if (prevDocType === nextDocType) return;
-    draftStore.drafts[prevDocType] = JSON.parse(JSON.stringify(state));
-    draftStore.activeDocType = nextDocType;
+    const prevBucket = ensureTypeRecords(prevDocType);
+    prevBucket.records[prevBucket.activeDate] = JSON.parse(JSON.stringify(state));
+    saveTypeConfig(prevDocType);
 
-    const userSettings = loadUserSettings();
-    const existing = draftStore.drafts[nextDocType];
-    state = buildStateForDocType(nextDocType, existing, userSettings);
+    draftStore.activeDocType = nextDocType;
+    const nextBucket = ensureTypeRecords(nextDocType);
+    const nextDate = nextBucket.activeDate;
+    state = buildStateForDocType(nextDocType, nextBucket.records[nextDate], loadUserSettings(), nextDate);
     autoFillSettingsOpen = false;
     committeeEditMode = false;
     approvalEditMode = false;
@@ -959,6 +1180,7 @@
     renderAgendaEditor();
     renderCommitteeDialogueEditor();
     renderElectiveEditor();
+    renderDateRecordSelector();
   }
 
   function renderAgendaEditor() {
@@ -2031,6 +2253,61 @@
       switchDocType(e.target.value);
     });
 
+    el.dateRecordSelect?.addEventListener('change', (e) => {
+      switchDateRecord(e.target.value);
+    });
+
+    el.inputNewDateRecord?.addEventListener('change', (e) => {
+      if (e.target.value) {
+        createOrSelectDateRecord(e.target.value);
+      }
+    });
+
+    el.btnAddNewDateRecord?.addEventListener('click', () => {
+      if (typeof el.inputNewDateRecord?.showPicker === 'function') {
+        try {
+          el.inputNewDateRecord.showPicker();
+        } catch {
+          el.inputNewDateRecord.focus();
+        }
+      } else {
+        el.inputNewDateRecord?.click();
+      }
+    });
+
+    el.btnDeleteDateRecord?.addEventListener('click', () => {
+      const currentType = state.docType || '선택과목 개설 논의 협의록';
+      const bucket = ensureTypeRecords(currentType);
+      const keys = Object.keys(bucket.records).sort((a, b) => b.localeCompare(a));
+      if (keys.length <= 1) {
+        if (!confirm('현재 날짜의 협의록 내용을 초기화할까요?')) return;
+        state = buildStateForDocType(currentType, null, loadUserSettings(), bucket.activeDate);
+        bucket.records[bucket.activeDate] = state;
+        saveState();
+        syncInputsFromState();
+        updateElectiveModeUI();
+        renderAgendaEditor();
+        renderCommitteeDialogueEditor();
+        renderElectiveEditor();
+        renderPreview();
+        showToast('현재 날짜 협의록을 초기화했습니다.');
+        return;
+      }
+      if (!confirm(`${bucket.activeDate} 협의록을 삭제할까요?`)) return;
+      delete bucket.records[bucket.activeDate];
+      const nextDate = Object.keys(bucket.records).sort((a, b) => b.localeCompare(a))[0];
+      bucket.activeDate = nextDate;
+      state = buildStateForDocType(currentType, bucket.records[nextDate], loadUserSettings(), nextDate);
+      saveState();
+      syncInputsFromState();
+      updateElectiveModeUI();
+      renderAgendaEditor();
+      renderCommitteeDialogueEditor();
+      renderElectiveEditor();
+      renderPreview();
+      showToast('선택한 날짜의 협의록을 삭제했습니다.');
+    });
+
     el.btnModeStandard.addEventListener('click', () => {
       state.useElectiveTemplate = false;
       if (state.docType === '선택과목 개설 논의 협의록') {
@@ -2099,6 +2376,21 @@
 
     textBindings.forEach(([domKey, stateKey]) => {
       el[domKey].addEventListener('input', (e) => {
+        if (stateKey === 'meetingDate') {
+          const nextDate = e.target.value;
+          const currentType = state.docType || '선택과목 개설 논의 협의록';
+          const bucket = ensureTypeRecords(currentType);
+          const oldDate = bucket.activeDate;
+          state.meetingDate = nextDate;
+          if (nextDate && oldDate && nextDate !== oldDate && !bucket.records[nextDate]) {
+            delete bucket.records[oldDate];
+            bucket.activeDate = nextDate;
+          }
+          saveState();
+          renderDateRecordSelector();
+          renderPreview();
+          return;
+        }
         state[stateKey] = e.target.value;
         saveState();
         renderPreview();
@@ -2222,6 +2514,7 @@
     el.committeeAgendaTopic?.addEventListener('input', (e) => {
       state.committeeAgendaTopic = e.target.value;
       saveState();
+      renderDateRecordSelector();
       renderPreview();
     });
 
@@ -2521,6 +2814,7 @@
 
       syncSubjectNameFromSelectedGroups();
       saveState();
+      renderDateRecordSelector();
       renderElectiveEditor();
       renderPreview();
     });
@@ -2539,6 +2833,7 @@
       }
       syncSubjectNameFromSelectedGroups();
       saveState();
+      renderDateRecordSelector();
       renderElectiveEditor();
       renderPreview();
     });
@@ -2712,17 +3007,21 @@
 
     // 초기화 (현재 선택된 협의록 구분만 기본값으로 복원; 다른 구분의 작업은 독립 유지)
     el.btnReset.addEventListener('click', () => {
-      if (!confirm('현재 선택된 협의록의 작성 내용을 초기화할까요?')) return;
+      if (!confirm('현재 선택된 날짜의 협의록 작성 내용을 초기화할까요?')) return;
       autoFillSettingsOpen = false;
+      const currentType = state.docType || '선택과목 개설 논의 협의록';
+      const bucket = ensureTypeRecords(currentType);
       const userSettings = loadUserSettings();
-      state = buildStateForDocType(state.docType || '선택과목 개설 논의 협의록', null, userSettings);
+      state = buildStateForDocType(currentType, null, userSettings, bucket.activeDate);
+      bucket.records[bucket.activeDate] = state;
       saveState();
       syncInputsFromState();
       updateElectiveModeUI();
       renderAgendaEditor();
+      renderCommitteeDialogueEditor();
       renderElectiveEditor();
       renderPreview();
-      showToast('현재 협의록을 초기화했습니다.');
+      showToast('현재 날짜 협의록을 초기화했습니다.');
     });
 
     // JSON 저장 경로 지정 (IndexedDB에 폴더 핸들 저장)
@@ -2881,20 +3180,28 @@
       try {
         const imported = JSON.parse(rawText);
         const importedType = imported.docType || state.docType || '선택과목 개설 논의 협의록';
+        const importedDate = imported.meetingDate || getTodayISO();
+        const bucket = ensureTypeRecords(importedType);
+        bucket.activeDate = importedDate;
+        draftStore.activeDocType = importedType;
         state = {
           ...createDefaultState(importedType),
           ...imported,
           docType: importedType,
+          meetingDate: importedDate,
           autoFillConfig: {
             ...DEFAULT_AUTOFILL_CONFIG,
             ...(imported.autoFillConfig || {}),
           },
         };
+        bucket.records[importedDate] = state;
+        saveTypeConfig(importedType);
         saveUserSettings();
         saveState();
         syncInputsFromState();
         updateElectiveModeUI();
         renderAgendaEditor();
+        renderCommitteeDialogueEditor();
         renderElectiveEditor();
         renderPreview();
         showToast('저장된 협의록을 불러왔습니다.');

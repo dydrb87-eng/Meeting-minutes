@@ -1833,6 +1833,8 @@ textarea {
   font-size: 12px;
   font-weight: 600;
   color: #334155;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dot-live {
@@ -1840,11 +1842,13 @@ textarea {
   height: 8px;
   border-radius: 50%;
   background: #10b981;
+  flex-shrink: 0;
 }
 
 .zoom-controls {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 6px;
 }
 
@@ -1857,6 +1861,8 @@ textarea {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .btn-zoom.active {
   background: var(--primary);
@@ -1868,12 +1874,16 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .font-select-label {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .font-select {

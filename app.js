@@ -2655,20 +2655,53 @@
       renderPreview();
     };
 
+    let lastFocusedDialogueIdx = null;
+
+    el.committeeDialogueList?.addEventListener('focusin', (e) => {
+      const rowCard = e.target.closest('.dialogue-row-card');
+      if (rowCard && el.committeeDialogueList.contains(rowCard)) {
+        const idx = Number(rowCard.dataset.idx);
+        if (!isNaN(idx)) lastFocusedDialogueIdx = idx;
+      }
+    });
+
+    document.addEventListener('focusin', (e) => {
+      if (
+        !el.committeeDialogueList?.contains(e.target) &&
+        e.target !== el.btnAddDialogue
+      ) {
+        lastFocusedDialogueIdx = null;
+      }
+    });
+
     const addDialogueRowAndFocus = () => {
       if (!Array.isArray(state.committeeDialogues)) state.committeeDialogues = [];
       const checkedMembers = getSelectedCommitteeMembers();
-      state.committeeDialogues.push({
+      const activeCard = document.activeElement?.closest?.('#committeeDialogueList .dialogue-row-card');
+      let insertIdx = state.committeeDialogues.length;
+      if (activeCard) {
+        const idx = Number(activeCard.dataset.idx);
+        if (!isNaN(idx)) insertIdx = idx + 1;
+      } else if (
+        lastFocusedDialogueIdx !== null &&
+        lastFocusedDialogueIdx >= 0 &&
+        lastFocusedDialogueIdx < state.committeeDialogues.length
+      ) {
+        insertIdx = lastFocusedDialogueIdx + 1;
+      }
+      insertIdx = Math.max(0, Math.min(insertIdx, state.committeeDialogues.length));
+
+      state.committeeDialogues.splice(insertIdx, 0, {
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
         speaker: checkedMembers[0] || '모두',
         content: '',
       });
+      lastFocusedDialogueIdx = insertIdx;
       saveState();
       renderCommitteeDialogueEditor();
       renderPreview();
-      const newIdx = state.committeeDialogues.length - 1;
       const newSpeakerInput = el.committeeDialogueList?.querySelector(
-        `.dialogue-speaker-input[data-idx="${newIdx}"]`
+        `.dialogue-speaker-input[data-idx="${insertIdx}"]`
       );
       if (newSpeakerInput) {
         newSpeakerInput.focus();

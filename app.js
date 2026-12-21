@@ -277,7 +277,7 @@
   };
 
   let state = loadState();
-  let currentZoom = 0.8;
+  let currentZoom = 1;
 
   // DOM 요소 캐싱
   const el = {
